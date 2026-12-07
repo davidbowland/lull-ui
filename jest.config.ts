@@ -1,5 +1,8 @@
 import type { Config } from 'jest'
-import nextJest from 'next/jest'
+// The extension is required. Jest 30 imports this file as an ES module through Node's built-in
+// TypeScript support, and `next` has no `exports` map to resolve a bare `next/jest` -- it fails
+// with ERR_MODULE_NOT_FOUND.
+import nextJest from 'next/jest.js'
 
 const createJestConfig = nextJest({ dir: './' })
 
@@ -43,7 +46,6 @@ const config: Config = {
     // narrower `@fontsource/` pattern does not match -- so jest reached the package's
     // real index.css and died on the first `@font-face`.
     '@fontsource(-variable)?/(.*)$': '<rootDir>/__mocks__/file-mock.js',
-    '^framer-motion$': '<rootDir>/__mocks__/framer-motion.js',
   },
   // clearMocks alone leaves jest.spyOn installed on the prototype for the rest of
   // the file. restoreMocks puts the original back after every test.

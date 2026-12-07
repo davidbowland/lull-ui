@@ -132,6 +132,14 @@ cap in `writeProgress` — the only bound on a value two boards feed from a bare
 falls back to the most recent available pack when the local date runs ahead of what has been
 generated.
 
+**The browser floor is Safari 16.4 / Chrome 111, and three things set it, not one.** Tailwind 4's
+CSS assumes it; `LONE_SURROGATE` in `look-up` is a lookbehind regex built at module load in the
+`_app` chunk, which throws on anything older and takes the whole app down at boot; and Next 16's
+default build target is that floor (Next 15's was Safari 12, which is why the regex compiled to a
+`RegExp("…")` call that failed at run time instead of a parse error). There is no `browserslist`
+because the default already says the true thing. Lowering the floor means fixing all three — a
+`browserslist` alone moves only the last.
+
 ## Accessibility
 
 **All designs must meet WCAG AA.** Sufficient color contrast (4.5:1 for normal text, 3:1 for large

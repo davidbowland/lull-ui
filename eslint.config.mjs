@@ -1,6 +1,8 @@
 // Fleet ESLint flat config — UI (React / CRA / Next-style TypeScript) flavor.
 // ESLint 9 + typescript-eslint 8 + eslint-plugin-react. Translated from the
 // former .eslintrc.json, preserving original intent.
+// ESLint stays on 9 on purpose: eslint-plugin-react 7.37.5 declares a peer range that
+// ends at `eslint ^9.7`, so moving to 10 fails to install (ERESOLVE) until the plugin catches up.
 import js from '@eslint/js'
 import prettier from 'eslint-config-prettier'
 import jest from 'eslint-plugin-jest'
@@ -90,7 +92,7 @@ export default tseslint.config(
       '**/__mocks__/**/*.{ts,tsx}',
     ],
     ...jest.configs['flat/recommended'],
-    settings: { jest: { version: 29 } },
+    settings: { jest: { version: 30 } },
     rules: {
       ...jest.configs['flat/recommended'].rules,
       'jest/no-mocks-import': 'off',

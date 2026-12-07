@@ -28,7 +28,7 @@ export interface ShelfProps {
   now?: () => number
 }
 
-// Node 24 defines globalThis.navigator, so the export build reads the build machine's
+// Node 21 and later define globalThis.navigator, so the export build reads the build machine's
 // ICU default rather than throwing. That is still the wrong language for everyone else,
 // which is why nothing formatted here survives the first render.
 const defaultLocale = (): string => globalThis.navigator?.language ?? 'en-US'

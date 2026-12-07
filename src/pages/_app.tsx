@@ -38,7 +38,7 @@ export default function App({ Component, pageProps }: AppProps) {
     // Production only. `next dev` serves every /_next/ chunk from a stable, unhashed URL
     // marked no-store, but sw.js treats that whole prefix as immutable and answers it
     // cache-first forever -- an assumption that only holds for an exported build. The
-    // first dev build a worker sees is then the one it keeps handing back, the webpack
+    // first dev build a worker sees is then the one it keeps handing back, the bundler's
     // runtime no longer matches the hash the HMR socket reports, and Next answers the
     // failed update with location.reload() -- served the same stale chunks, without end.
     //

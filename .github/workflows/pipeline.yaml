@@ -34,10 +34,10 @@ jobs:
     steps:
       - name: Checkout latest code
         uses: actions/checkout@v7
-      - name: Install Node 24
+      - name: Install Node 26
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
 
       - name: Install and audit packages
         run: npm ci && npm audit --audit-level=critical
@@ -63,6 +63,16 @@ jobs:
       # lull-api's own pipeline warns whenever src/rules changes, which puts the reminder on the
       # commit that actually causes drift.
 
+      # next build type-checks too, but only in the deploy jobs -- without this step a type error
+      # shows up as a failed deploy rather than a failed test run.
+      - name: Check types
+        run: npm run typecheck
+
+      # Next 15's `next build` ran ESLint; Next 16's does not, so this step is the only lint
+      # CI has. No --fix: a lint error has to fail the run, not be rewritten in a throwaway checkout.
+      - name: Lint
+        run: npx eslint .
+
       - name: Run tests
         run: npm run test
 
@@ -75,10 +85,10 @@ jobs:
       - name: Checkout latest code
         uses: actions/checkout@v7
 
-      - name: Install Node 24
+      - name: Install Node 26
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
       # npm run build, never next build: postbuild is what writes out/p/[puzzleId]/ and
       # rewrites the service worker precache, and generate-sw-manifest.js exits 1 if the
       # first of those did not happen.
@@ -133,10 +143,10 @@ jobs:
       - name: Checkout latest code
         uses: actions/checkout@v7
 
-      - name: Install Node 24
+      - name: Install Node 26
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
       # setup-node installs Node, not dependencies, and node_modules is gitignored -- so
       # without this `npm run build` dies with "next: not found". The API pipeline gets
       # away with omitting it because sam build --use-container installs inside the
@@ -188,10 +198,10 @@ jobs:
       - name: Checkout latest code
         uses: actions/checkout@v7
 
-      - name: Install Node 24
+      - name: Install Node 26
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
       # setup-node installs Node, not dependencies, and node_modules is gitignored -- so
       # without this `npm run build` dies with "next: not found". The API pipeline gets
       # away with omitting it because sam build --use-container installs inside the
@@ -240,10 +250,10 @@ jobs:
     steps:
       - name: Checkout latest code
         uses: actions/checkout@v7
-      - name: Install Node 24
+      - name: Install Node 26
         uses: actions/setup-node@v7
         with:
-          node-version: 24.x
+          node-version: 26.x
 
       - name: Set git name and email
         env:
