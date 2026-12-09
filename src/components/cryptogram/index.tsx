@@ -14,6 +14,7 @@ import {
   withRevealed,
 } from './mapping'
 import { revealedCiphers } from './rungs'
+import { CategoryHeading } from '@components/category-heading'
 import { FloorBar } from '@components/floor-bar'
 import { Keypad } from '@components/keypad'
 import { LookUp, SETTLE } from '@components/look-up'
@@ -298,10 +299,11 @@ const PLATE =
 // ground, hairlines and gutter -- because the writing bench and the guess bench draw the same one,
 // and a band that three benches share is the grammar rather than a string copied four times.
 //
-// Sticky, so the two facts it holds do not scroll away with the sentence. The bench is the one
-// scroller, and on a phone a sentence of several rows always scrolls it -- which would take "10 of 52
-// squares filled" off the top of the screen with it, the number a player checks most and the only
-// place it is written. It is also the row the shell lays the hint control over, at its right end:
+// Sticky, so the tally does not scroll away with the sentence. The bench is the one scroller, and on
+// a phone a sentence of several rows always scrolls it -- which would take "10 of 52 squares filled"
+// off the top of the screen with it, the number a player checks most and the only place it is
+// written. The category is not repeated here: it opens the plate as a heading and scrolls away with
+// it; see CategoryHeading. It is also the row the shell lays the hint control over, at its right end:
 // the reserve for that control is index.css's, through `.lull-bench[data-hint-dock]`, so nothing here
 // knows the control is there.
 const SIGN_ROW = 'lull-signrow sticky top-0'
@@ -436,6 +438,9 @@ export const CryptogramBoard = ({
   puzzle,
 }: PuzzleComponentProps<CryptogramData>) => {
   const { answer, category, ciphertext } = puzzle.data
+  // '' for an older pack that shipped none, and for anything that is not a string: `data` is JSON
+  // off the network that isValidPuzzle leaves opaque, and an object rendered as a child throws.
+  const categoryText = typeof category === 'string' ? category : ''
 
   const [chunks] = useState(() => chunksOf(ciphertext))
   const [squares] = useState(() => squaresOf(chunks))
@@ -1360,22 +1365,14 @@ export const CryptogramBoard = ({
         // sizing itself.
         className="lull-board flex flex-col overflow-x-clip"
       >
-        {/* The sign over the working surface, read the way a wayfinding sign is read: what this is
-            on the left, where you stand on the right. Both are facts about the sentence and neither
-            is a heading -- the board already sits under the page's h1, and a lone <h2> above it
-            would buy a heading level for a word.
+        {/* The sign over the working surface: where you stand, and nothing else. What this IS
+            opens the plate below as a heading, so the tally has the band to itself and the band
+            centers it on its one line.
 
-            A <div>, not the <p> it was: the band now stacks its two lines and has the shell's hint
-            control laid over its right end, and a <p> was only ever valid because it held a line
-            of phrasing content. It is the FIRST CHILD of the board, which is where the shell
-            expects the row its control is aligned with. */}
+            A <div>, not a <p>, because the shell's hint control is laid over its right end and the
+            band is a flex column (`.lull-signrow`). It is the FIRST CHILD of the board, which is
+            where the shell expects the row its control is aligned with. */}
         <div className={SIGN_ROW}>
-          {category !== undefined && (
-            <span className="truncate text-[11.5px] font-semibold tracking-[0.11em] uppercase">{category}</span>
-          )}
-          {/* Second, on a line of its own under the category -- the band stacks. A pack stored
-              before categories shipped at every difficulty has none, and the tally then stands
-              alone on the first line. */}
           <span className="shrink-0">{tally}</span>
         </div>
 
@@ -1383,6 +1380,11 @@ export const CryptogramBoard = ({
             element's padding, so the section's width would overstate the room by a gutter a side
             and size every square too large. */}
         <div className={PLATE} ref={boardRef}>
+          {/* First on the plate, above the instruction, so the category is the first thing a player
+              reads. The plate's measurement above is its WIDTH alone, so a heading that wraps to
+              three lines moves the squares down and resizes none of them. A pack with no category
+              draws none: an empty <h2> would be a heading with no name. */}
+          {categoryText !== '' && <CategoryHeading className="mb-[var(--lull-s3)]">{categoryText}</CategoryHeading>}
           {/* A SIBLING of the live region and in another band entirely, never inside it: text
               present at mount inside a live region is announced by nothing and clutters every
               later message. It stays for the whole session -- the ribbon says what just happened,

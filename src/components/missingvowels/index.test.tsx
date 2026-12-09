@@ -54,10 +54,10 @@ describe('MissingVowelsBoard', () => {
   const answerBox = (): HTMLElement => screen.getByLabelText('Your answer')
 
   describe('the board', () => {
-    it('shows the category when the difficulty allows it', () => {
+    it('shows the category as a heading when the difficulty allows it', () => {
       setup()
 
-      expect(screen.getByRole('heading', { name: 'Film' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Film' })).toBeInTheDocument()
     })
 
     // Hiding the category removes a free tier rather than weakening one. The <h2> is not rendered
@@ -69,17 +69,17 @@ describe('MissingVowelsBoard', () => {
       expect(screen.queryByRole('heading')).not.toBeInTheDocument()
     })
 
-    // THE ROW IS THE SHELL'S HINT CONTROL'S PLACE, so it is drawn whether or not it has a category in
+    // THE ROW IS THE SHELL'S HINT CONTROL'S PLACE, so it is drawn whether or not it has anything in
     // it: the frame lays its control over the right end of the board's first child, and index.css
     // finds that child by `.lull-signrow`. Read as a class because the class IS the contract here --
     // it is the hook the shell's reserve and sticky rule are written against, and jsdom lays nothing
-    // out that could show either.
-    it('opens the board with the sign row, category and all', () => {
+    // out that could show either. The heading is below it, never inside it.
+    it('opens the board with the sign row and the category heading below it', () => {
       const { container } = setup()
 
       const row = container.querySelector('.lull-board')?.firstElementChild
       expect(row).toHaveClass('lull-signrow')
-      expect(row).toContainElement(screen.getByRole('heading', { level: 2, name: 'Film' }))
+      expect(row).not.toContainElement(screen.getByRole('heading', { level: 2, name: 'Film' }))
     })
 
     it('opens the board with the sign row when the category is hidden, and leaves it empty', () => {
@@ -88,6 +88,15 @@ describe('MissingVowelsBoard', () => {
       const row = container.querySelector('.lull-board')?.firstElementChild
       expect(row).toHaveClass('lull-signrow')
       expect(row).toBeEmptyDOMElement()
+    })
+
+    // The category is the heading in the column, and is never repeated in the band, which this bench
+    // leaves empty: it keeps no tally.
+    it('leaves the sign row empty when there is a category', () => {
+      const { container } = setup()
+
+      expect(container.querySelector('.lull-signrow')).toBeEmptyDOMElement()
+      expect(screen.getAllByText('Film')).toEqual([screen.getByRole('heading', { level: 2, name: 'Film' })])
     })
 
     it('shows the respaced consonants', () => {

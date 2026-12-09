@@ -326,9 +326,8 @@ body {
    by their ground, not by a border on their neighbor.
 
    The sign row belongs to the PUZZLE COMPONENT rather than to this file, because everything on it
-   is read off the puzzle's own data, which the shell deliberately cannot see. It holds up to two
-   facts, stacked — a category on the first line and how far the board has got on the second. A
-   pack stored before every difficulty shipped a category leaves that line empty. Its band is
+   is read off the puzzle's own data, which the shell deliberately cannot see. It holds how far the
+   board has got, on one line; the category opens the board itself as a heading. Its band is
    `.lull-signrow`. */
 .lull-title {
   flex: 0 0 auto;
@@ -418,8 +417,9 @@ body {
 }
 
 /* The sign row: a 46px strip of the darker ground ruled across the raised working surface, holding
-   what this phrase IS on its first line and where the player stands on its second, with the shell's
-   hint control laid over its right end.
+   where the player stands, with the shell's hint control laid over its right end. What this phrase
+   IS opens the board below it as a heading (src/components/category-heading) and is not repeated
+   here, so the row holds one line at most and centers it.
 
    It is a class here rather than a string in one component because five benches draw it and it is
    the same band on all of them -- the shared grammar this design is built out of, as opposed to a
@@ -428,11 +428,13 @@ body {
    row to sit on -- and the band itself never does. It stays inside the puzzle components because
    those facts are read off the puzzle's own data, which the shell deliberately cannot see.
 
-   STACKED, NOT SPREAD. The right end belongs to the hint control now, so the two facts that used to
-   sit at opposite ends share the left: category over tally. `align-items: stretch`, NOT
-   `flex-start` — a nowrap `truncate` child sized to its content would overrun the reserve below and
-   never reach its ellipsis; stretched, it is exactly as wide as the row allows and truncates there.
-   46px border-box: two 1px hairlines, and two lines of 12.5px at 1.3.
+   ONE LINE, CENTERED, ON THE LEFT. The right end belongs to the hint control, so the row's own fact
+   sits at the left, and `justify-content: center` puts it on the row's middle line. It once stacked
+   the category over the tally; now that the category is the board's heading, the tally (or `Guess
+   N`) has the row to itself. `align-items: stretch`, NOT `flex-start`, so a child is exactly as wide
+   as the row allows and a `truncate` on it would end in an ellipsis before the reserve rather than
+   run under the control. 46px border-box, held fixed because the hint control and every `scroll-mt`
+   were sized against it.
 
    THE z-index IS WHAT MAKES `sticky` MEAN ANYTHING HERE. Every bench with a hint dock mounts this strip as
    `sticky top-0` as the first child of `.lull-board`, and since the BENCH scrolls the board's

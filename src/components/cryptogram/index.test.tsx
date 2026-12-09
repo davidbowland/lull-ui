@@ -193,34 +193,42 @@ describe('CryptogramBoard', () => {
       expect(screen.getByRole('group', { name: 'Word 3 of 3, Z Q V' })).toBeInTheDocument()
     })
 
-    // The sign over the working surface, not a heading and a tally: the category is a fact about
-    // the phrase, the same weight as the count opposite it, and a lone <h2> above a board that
-    // already sits under the page's <h1> buys a heading level for a word.
-    it('shows the category on the sign line', () => {
+    // The category opens the plate as a heading, so it is the first thing a player reads and a
+    // screen reader can jump to it.
+    it('names the phrase with the category as a heading', () => {
       setup()
 
-      expect(screen.getByText('Saying')).toBeInTheDocument()
-      expect(screen.getByText('0 of 9 squares filled')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Saying' })).toBeInTheDocument()
     })
 
     // THE FIRST CHILD OF THE BOARD, and that position is the contract: the shell lays its hint
     // control over the right end of the board's first row, and index.css reserves room for it on
-    // `.lull-signrow`. A <div>, because the band stacks two lines and has a control laid over it --
-    // a <p> held one line of phrasing content and nothing else.
-    it('opens the board with the sign row', () => {
+    // `.lull-signrow`. The tally is asserted inside it so this cannot pass on an empty first child.
+    it('opens the board with the sign row, holding the tally', () => {
       setup()
 
-      const sign = screen.getByRole('region', { name: 'Cryptogram' }).firstElementChild
+      const sign = screen.getByRole('region', { name: 'Cryptogram' }).firstElementChild as HTMLElement
 
       expect(sign).toHaveClass('lull-signrow')
-      expect(sign).toHaveTextContent('Saying0 of 9 squares filled')
+      expect(within(sign).getByText('0 of 9 squares filled')).toBeInTheDocument()
     })
 
-    it('leaves the category out of the sign line on an older pack that has none', () => {
+    it('draws no heading on an older pack that has no category', () => {
       setup(hiddenCategoryCryptogram)
 
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument()
       expect(screen.queryByText('Saying')).not.toBeInTheDocument()
       expect(screen.getByText('0 of 9 squares filled')).toBeInTheDocument()
+    })
+
+    // The band holds the tally and nothing else: the category is the heading on the plate, and is
+    // never repeated in the band, so a reader meets it once and the tally sits alone on the band's line.
+    it('keeps the category out of the sign row', () => {
+      setup()
+      const sign = screen.getByRole('region', { name: 'Cryptogram' }).firstElementChild as HTMLElement
+
+      expect(sign).toHaveTextContent(/^0 of 9 squares filled$/)
+      expect(screen.getAllByText('Saying')).toEqual([screen.getByRole('heading', { level: 2, name: 'Saying' })])
     })
 
     // The generator passes punctuation through the cipher, and the shape of DON'T is a solving cue:

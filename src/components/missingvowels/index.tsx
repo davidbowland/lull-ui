@@ -2,6 +2,7 @@ import { normalizeAnswer } from '@rules/normalize-answer'
 import React, { useState } from 'react'
 
 import { Button } from '@components/button'
+import { CategoryHeading } from '@components/category-heading'
 import { Plate, Shell } from '@components/enclosure'
 import { FloorBar } from '@components/floor-bar'
 import { LookUp, SETTLE } from '@components/look-up'
@@ -101,6 +102,9 @@ export const MissingVowelsBoard = ({
   puzzle,
 }: PuzzleComponentProps<MissingVowelsData>) => {
   const { answer, category, displayed } = puzzle.data
+  // '' when the pack hides the category, and for anything that is not a string: `data` is JSON off
+  // the network that isValidPuzzle leaves opaque, and an object rendered as a child throws.
+  const categoryText = typeof category === 'string' ? category : ''
 
   // Restored once, at mount. The shell keys this component on the puzzle id, so a different
   // puzzle is a different component rather than a prop change.
@@ -182,25 +186,19 @@ export const MissingVowelsBoard = ({
           box that never scrolls instead of to the bench that does. `clip` cuts the same edge and
           makes no scroll container. */}
       <div className="lull-board flex flex-col overflow-x-clip">
-        {/* The same 46px strip of ground the cipher bench draws, holding the same kind of fact.
-            Two benches that look nothing alike still say what this phrase IS in the same place, in
-            the same band -- that is the shared grammar, as against a shared container.
+        {/* The same 46px strip of ground the cipher bench draws. This bench keeps no tally and the
+            category opens the column below as a heading, so the strip holds nothing.
 
-            ALWAYS DRAWN, and sticky, even with no category in it. The shell lays its hint control
-            over this row's right end, so a pack that hides the category still needs the row: without
-            it the control would float over the phrase. The HEADING is what is conditional -- a
-            hidden category is a hidden tier, and an empty <h2> would be a heading with no name.
-
-            `truncate` is on the <h2>, a block, because `overflow` does nothing on an inline box: on
-            the span it used to sit on, a long category ran on under the hint control instead of
-            ending in an ellipsis. */}
-        <div className="lull-signrow sticky top-0">
-          {category !== undefined && (
-            <h2 className="truncate text-[11.5px] font-semibold tracking-[0.11em] uppercase">{category}</h2>
-          )}
-        </div>
+            ALWAYS DRAWN, and sticky, even empty. The shell lays its hint control over this row's
+            right end, so the row is needed whatever it holds: without it the control would float
+            over the phrase. */}
+        <div className="lull-signrow sticky top-0" />
 
         <div className="flex flex-1 flex-col gap-[var(--lull-s5)] bg-[var(--lull-plate)] pt-[var(--lull-s5)] pr-[var(--lull-gutter-right)] pb-[var(--lull-s4)] pl-[var(--lull-gutter-left)]">
+          {/* What this phrase IS, first in the column and in full, so two benches that look nothing
+              alike still open the same way. The HEADING is what is conditional -- a hidden category
+              is a hidden tier, and an empty <h2> would be a heading with no name. */}
+          {categoryText !== '' && <CategoryHeading>{categoryText}</CategoryHeading>}
           {/* The bezel goes here and nowhere else on this bench. One raised plate reads as raised;
               a board of them reads as texture, which is the failure Enclosure warns about. The
               phrase IS the puzzle, so it is the thing that carries the weight. */}

@@ -5,6 +5,7 @@ import { drawnRun, isGivenAway, usedTiles } from './display'
 import { decode, decodeHints, encode, Guesses, MAX_GUESS } from './progress'
 import { pinnedIndices } from './rungs'
 import { Button } from '@components/button'
+import { CategoryHeading } from '@components/category-heading'
 import { FloorBar } from '@components/floor-bar'
 import { LookUp, SETTLE } from '@components/look-up'
 import { AnagramEntry, PuzzleComponentProps, ThemedAnagramsData } from '@types'
@@ -119,13 +120,13 @@ const SHUFFLE_BUTTON = 'w-11 shrink-0 justify-center'
 
 // THE STANDING LINE, and it is the one rule of this game nobody can guess on arrival -- the exact
 // analog of the tile bench's left-to-right rule and the cipher bench's one-substitution rule. The
-// theme on the sign row says what the four rows are about; it does not say that all four answers fit
-// it, and that is the fact the puzzle turns on.
+// theme heading says what the four rows are about; it does not say that all four answers fit it, and
+// that is the fact the puzzle turns on.
 //
 // It goes in the floor rather than under the sign row because the floor is pinned to the bottom of
 // the bench while the board scrolls -- a rule printed at the top of the board is a rule that leaves
 // the screen the moment the player starts working. The sign row stays too, but it is one 46px band
-// that already holds the theme and the tally, and a full sentence there would truncate.
+// that already holds the tally, and a full sentence there would truncate.
 //
 // Passed as FloorBar's `resting`, which is a SIBLING of the live region and never a child: a
 // role="status" element mounted with text already in it is a region NVDA and JAWS were never
@@ -200,35 +201,40 @@ const usedClause = (displayed: string, used: ReadonlySet<number>): string => {
 }
 
 // The sign over the working surface. `.lull-signrow` (index.css) is the whole band -- height,
-// ground, hairlines and gutter -- because three of the four benches draw the same one, and a band
-// that three benches share is the grammar rather than a string copied four times.
+// ground, hairlines and gutter -- because five benches draw the same one, and a band they all share
+// is the grammar rather than a string copied five times.
 //
 // Sticky, for the cipher bench's reason: the bench is the one scroller, and once the breadcrumb and
 // title have scrolled away this band pins to its top -- letting it go too would take `2 of 4 right`
-// off the screen, the number a player checks most and the only place it is written. The theme goes
-// with it, and the theme is the fact all four rows are about.
+// off the screen, the number a player checks most and the only place it is written. The theme opens
+// the plate as a heading and scrolls away with it rather than being repeated here; see
+// CategoryHeading.
 //
 // A <div> AND THE FIRST CHILD OF THE BOARD, both by convention rather than taste. The shell lays its
 // hint control over this band's right end from outside the board (the band reserves the space through
 // `.lull-bench[data-hint-dock]`), and the two only coincide if this is the first thing in the board.
-// It was a <p> while it held one line of phrasing content; it now stacks the theme over the tally and
-// has a control laid over it, which is a block's job.
+// A flex column with a control laid over it is a block's job, not a paragraph's.
 //
-// No `ms-auto` on the tally: the band stacks its two lines in a column, where an auto inline margin
-// would push the tally to the right edge -- under the hint control.
+// No `ms-auto` on the tally: the band is a flex column, where an auto inline margin would push the
+// tally to the right edge -- under the hint control.
 const SIGN_ROW = 'lull-signrow sticky top-0'
-const THEME = 'truncate text-[11.5px] font-semibold tracking-[0.11em] uppercase'
 const TALLY = 'shrink-0'
 
-// The rows' own column. .lull-board carries no padding of its own -- index.css:254-259 is four
-// declarations and none of them is padding -- so this element supplies the page gutter, the same way
-// the sibling bench's inner column does. Forget it and the letters run to the screen edge and every
-// width the spec measured is wrong by 32px. Nothing in this suite can assert it: a class string read
-// back would prove a string was written rather than that a gutter was drawn, and style assertions
-// are banned. It is carried by the device check and by this comment.
-const ROWS =
+// The working column: the theme heading over the rows. .lull-board carries no padding of its own --
+// `.lull-board` in index.css is two declarations and neither is padding -- so this element supplies
+// the page gutter, the same way the sibling bench's inner column does. Forget it and the letters run
+// to the screen edge and every width the spec measured is wrong by 32px. Nothing in this suite can
+// assert it: a class string read back would prove a string was written rather than that a gutter
+// was drawn, and style assertions are banned. It is carried by the device check and by this comment.
+//
+// A wrapper rather than the list itself, because the heading cannot go inside the <ol>: a list's
+// children are its items, and a heading made an item would make the four rows five.
+const PLATE =
   'flex flex-1 flex-col gap-[var(--lull-s4)] bg-[var(--lull-plate)] py-[var(--lull-s4)] ' +
   'pr-[var(--lull-gutter-right)] pl-[var(--lull-gutter-left)]'
+
+// The rows' own column, at the plate's own gap.
+const ROWS = 'flex flex-col gap-[var(--lull-s4)]'
 
 // The scramble line and the box under it, 4px apart, as one row -- 92px (44 + 4 + 44), because the
 // line is held at 44 on every row; see SCRAMBLE_LINE_HELD. They are one object: the thing
@@ -354,7 +360,7 @@ export const ThemedAnagramsBoard = ({
   puzzle,
 }: PuzzleComponentProps<ThemedAnagramsData>): React.ReactNode => {
   const { entries, theme } = puzzle.data
-  // Guarded once and read twice, by the sign row and by every right row's lookup -- see the sign row
+  // Guarded once and read twice, by the heading and by every right row's lookup -- see the heading
   // for why a non-string theme must never reach either.
   const themeText = typeof theme === 'string' ? theme : ''
 
@@ -796,24 +802,17 @@ export const ThemedAnagramsBoard = ({
     // wraps them in its `.lull-play` column, where the board grows and the instrument sticks to the
     // bottom of the bench. Nothing here learns which band it landed in.
     <>
-      {/* A named landmark rather than a heading: the board already sits under the page's h1, and a
-          lone <h2> above it would buy a heading level for a word. The name is the TYPE, because a
-          reader moving by landmark is choosing a band and not reading content.
+      {/* A named landmark, and the name is the TYPE, because a reader moving by landmark is
+          choosing a band and not reading content. The theme is the heading inside it.
 
           overflow-x-clip, NEVER overflow-x-hidden. Both clip a run that would drag the bench
           sideways, but `hidden` forces overflow-y to compute to `auto`, which makes the board a
           scroll container of its own -- and a sticky sign row inside a box that never scrolls never
           sticks. `clip` makes no scroll container, so the sign row resolves against the bench. */}
       <section aria-label="Themed Anagrams" className="lull-board flex flex-col overflow-x-clip">
-        {/* Both facts are read off the puzzle's own data, which the shell cannot see. */}
+        {/* The tally alone, centered on the band's one line. The theme is the heading on the plate
+            below. */}
         <div className={SIGN_ROW}>
-          {/* `data` is JSON off the network that isValidPuzzle deliberately leaves opaque, so `theme`
-              can be an object -- and an object rendered as a React child throws `Objects are not
-              valid as a React child` DURING RENDER. ErrorBoundary catches it, which is worse than it
-              sounds: one malformed field in one puzzle replaces the whole app with "Lull got stuck".
-              `themeText` is the whole guard, and '' draws an empty sign row rather than a broken
-              one -- the tally beside it is still true, and the four rows are still playable. */}
-          <span className={THEME}>{themeText}</span>
           {/* Outside every live region, deliberately: it is the silent visual twin of the sentence
               the ribbon just said, so a session's worth of counting announces nothing. No special
               case at 4 of 4 -- a tally that turns into a sentence at the end is a second string to
@@ -821,240 +820,251 @@ export const ThemedAnagramsBoard = ({
           <span className={TALLY}>{`${right} of 4 right`}</span>
         </div>
 
-        {/* An <ol> so a reader is told there are four of these and which one they are in. No decimal
-            markers: the box's own accessible name carries the ordinal, and two numbering systems on
-            one line is what hint-bar's LIST comment warns about.
+        <div className={PLATE}>
+          {/* `data` is JSON off the network that isValidPuzzle deliberately leaves opaque, so `theme`
+              can be an object -- and an object rendered as a React child throws `Objects are not
+              valid as a React child` DURING RENDER. ErrorBoundary catches it, which is worse than it
+              sounds: one malformed field in one puzzle replaces the whole app with "Lull got stuck".
+              `themeText` is the whole guard, and '' draws no heading rather than a broken one -- or
+              an empty <h2>, a heading with no name. The tally is still true, and the four rows are
+              still playable. */}
+          {themeText !== '' && <CategoryHeading>{themeText}</CategoryHeading>}
 
-            role="list" is stated rather than left implicit, and it is not redundant in the browser
-            this app has to work in: a list styled with `list-style: none` loses its list semantics in
-            Safari with VoiceOver, which is exactly the styling a marker-less list gets. jsdom keeps
-            the role either way, so the assertion below cannot tell you this -- the reason is here. */}
-        <ol className={ROWS} role="list">
-          {/* The entry goes unread here because the letters come from `runOf(index)`, which resolves
-              the row's cursor against its own list of arrangements. Still mapped over `rows` rather
-              than over `arrangements`: `rows` is the guarded four-tuple, and a board that took its
-              row count from anywhere else would draw whatever length that thing happened to hold. */}
-          {rows.map((_entry, index) => (
-            // Keyed by index because the array is a fixed four-tuple in wire order that this board
-            // never sorts, filters or reorders -- the one case where an index key is stable.
-            <li className={ROW} key={index}>
-              {/* ONE role="img" PER LETTER **ONLY WHERE A RUNG HAS PINNED SOMETHING**, and one image
-                  over the whole run everywhere else -- on a row that is not yet right. A right row
-                  draws no image at all; see its branch below. A scramble is word-shaped noise with a second
-                  encoding to translate -- that is why the letters are images at all, here and not on
-                  the cryptic bench one file over, whose clue is a grammatical sentence with a surface
-                  reading that is the whole joke.
+          {/* An <ol> so a reader is told there are four of these and which one they are in. No decimal
+              markers: the box's own accessible name carries the ordinal, and two numbering systems on
+              one line is what hint-bar's LIST comment warns about.
 
-                  The SPLIT is what the pinning bought. A pinned tile is a fact about ONE letter, and
-                  the children of a role="img" are not exposed at all, so a single image could only
-                  say it in prose -- which leaves "which letter is true" resolvable only by counting
-                  along a sentence. Split, each letter names itself, a pinned one names itself as
-                  revealed, the row reads "S revealed, O, W, H" letter by letter, and
-                  `getByRole('img', { name: 'S, revealed' })` is an assertion about the accessibility
-                  tree rather than about a class.
+              role="list" is stated rather than left implicit, and it is not redundant in the browser
+              this app has to work in: a list styled with `list-style: none` loses its list semantics in
+              Safari with VoiceOver, which is exactly the styling a marker-less list gets. jsdom keeps
+              the role either way, so the assertion below cannot tell you this -- the reason is here. */}
+          <ol className={ROWS} role="list">
+            {/* The entry goes unread here because the letters come from `runOf(index)`, which resolves
+                the row's cursor against its own list of arrangements. Still mapped over `rows` rather
+                than over `arrangements`: `rows` is the guarded four-tuple, and a board that took its
+                row count from anywhere else would draw whatever length that thing happened to hold. */}
+            {rows.map((_entry, index) => (
+              // Keyed by index because the array is a fixed four-tuple in wire order that this board
+              // never sorts, filters or reorders -- the one case where an index key is stable.
+              <li className={ROW} key={index}>
+                {/* ONE role="img" PER LETTER **ONLY WHERE A RUNG HAS PINNED SOMETHING**, and one image
+                    over the whole run everywhere else -- on a row that is not yet right. A right row
+                    draws no image at all; see its branch below. A scramble is word-shaped noise with a second
+                    encoding to translate -- that is why the letters are images at all, here and not on
+                    the cryptic bench one file over, whose clue is a grammatical sentence with a surface
+                    reading that is the whole joke.
 
-                  IT IS A COST WHERE THERE IS NOTHING TO PIN, which is why it is a branch rather than
-                  the shape of every row. Splitting unconditionally put up to NINE image nodes per row
-                  -- thirty-six on an untouched board -- where the reader used to meet four, one per
-                  row, each spelling its letters in a breath. That is a browse order nine times longer
-                  on the state a player is in before they have bought anything, to carry a distinction
-                  that does not exist there. So a row with an empty pinned set keeps exactly the
-                  markup it had before the ladder existed, and the box's own `aria-describedby` below
-                  carries the letters either way.
+                    The SPLIT is what the pinning bought. A pinned tile is a fact about ONE letter, and
+                    the children of a role="img" are not exposed at all, so a single image could only
+                    say it in prose -- which leaves "which letter is true" resolvable only by counting
+                    along a sentence. Split, each letter names itself, a pinned one names itself as
+                    revealed, the row reads "S revealed, O, W, H" letter by letter, and
+                    `getByRole('img', { name: 'S, revealed' })` is an assertion about the accessibility
+                    tree rather than about a class.
 
-                  Keyed by position because these are letters at fixed indices of a run this board
-                  never sorts or filters -- the same case the row keys above are. */}
-              <div className={`${SCRAMBLE_LINE} ${SCRAMBLE_LINE_HELD}`}>
-                {/* A RIGHT ROW IS THE WORD, and this branch is asked FIRST, before the pinned one: a
-                    row the ladder filled is right too (`rights` reads `shown`), its answer is in the
-                    box, and there is nothing left on the plate to be noise. Plain text, so a reader
-                    browsing the row hears the word rather than "The letters are...", and lowercase in
-                    the DOM with capitals drawn by CSS, so it is read as a word and not spelled out as
-                    an acronym. The link's name is built from the same lowercase string.
+                    IT IS A COST WHERE THERE IS NOTHING TO PIN, which is why it is a branch rather than
+                    the shape of every row. Splitting unconditionally put up to NINE image nodes per row
+                    -- thirty-six on an untouched board -- where the reader used to meet four, one per
+                    row, each spelling its letters in a breath. That is a browse order nine times longer
+                    on the state a player is in before they have bought anything, to carry a distinction
+                    that does not exist there. So a row with an empty pinned set keeps exactly the
+                    markup it had before the ladder existed, and the box's own `aria-describedby` below
+                    carries the letters either way.
 
-                    The link stands where the shuffle stood -- a right row never draws the shuffle --
-                    so tab order on a right row is this link, then the row's box. The wrapper is
-                    layout only: `me-auto` takes the line's free space AFTER the link, so it sits
-                    against the word rather than at the right end, and starts any line it wraps to. */}
-                {rights[index] ? (
-                  <>
-                    <p
-                      className={
-                        rightAtMount.current[index] ? `${SCRAMBLE} uppercase` : `${SCRAMBLE} uppercase ${SETTLE_IN}`
-                      }
-                    >
-                      {rows[index].answer.toLowerCase()}
-                    </p>
-                    <span className="me-auto flex shrink-0">
-                      <LookUp answer={rows[index].answer.toLowerCase()} context={themeText} />
-                    </span>
-                  </>
-                ) : pinnedIn(index).size === 0 ? (
-                  // The crossed-off tiles are drawn inside the hidden run, so they cost the
-                  // accessibility tree nothing; the name says the same thing in a sentence.
-                  <p
-                    aria-label={`${spellOut(displayOf(index))}${usedClause(displayOf(index), usedIn(index))}`}
-                    className={SCRAMBLE}
-                    role="img"
-                  >
-                    <span aria-hidden="true">
-                      {[...displayOf(index)].map((letter, at) =>
-                        usedIn(index).has(at) ? (
-                          <span className={USED} key={at}>
-                            {letter}
-                          </span>
-                        ) : (
-                          letter
-                        ),
-                      )}
-                    </span>
-                  </p>
-                ) : (
-                  <p className={SCRAMBLE}>
-                    {[...displayOf(index)].map((letter, at) => (
-                      <span
-                        aria-label={`${letter}${pinnedIn(index).has(at) ? ', revealed' : ''}${usedIn(index).has(at) ? ', used' : ''}`}
-                        className={tileClass(pinnedIn(index).has(at), usedIn(index).has(at))}
-                        key={at}
-                        role="img"
+                    Keyed by position because these are letters at fixed indices of a run this board
+                    never sorts or filters -- the same case the row keys above are. */}
+                <div className={`${SCRAMBLE_LINE} ${SCRAMBLE_LINE_HELD}`}>
+                  {/* A RIGHT ROW IS THE WORD, and this branch is asked FIRST, before the pinned one: a
+                      row the ladder filled is right too (`rights` reads `shown`), its answer is in the
+                      box, and there is nothing left on the plate to be noise. Plain text, so a reader
+                      browsing the row hears the word rather than "The letters are...", and lowercase in
+                      the DOM with capitals drawn by CSS, so it is read as a word and not spelled out as
+                      an acronym. The link's name is built from the same lowercase string.
+
+                      The link stands where the shuffle stood -- a right row never draws the shuffle --
+                      so tab order on a right row is this link, then the row's box. The wrapper is
+                      layout only: `me-auto` takes the line's free space AFTER the link, so it sits
+                      against the word rather than at the right end, and starts any line it wraps to. */}
+                  {rights[index] ? (
+                    <>
+                      <p
+                        className={
+                          rightAtMount.current[index] ? `${SCRAMBLE} uppercase` : `${SCRAMBLE} uppercase ${SETTLE_IN}`
+                        }
                       >
-                        {letter}
+                        {rows[index].answer.toLowerCase()}
+                      </p>
+                      <span className="me-auto flex shrink-0">
+                        <LookUp answer={rows[index].answer.toLowerCase()} context={themeText} />
                       </span>
-                    ))}
-                  </p>
-                )}
-                {/* THE SHUFFLE, one per row, at the right end of the letters it moves. It used to be
-                    one button in the floor that stepped every row in play; on the row it sits beside
-                    the scramble it rearranges, says which row by its name, and costs the floor no
-                    control row while the board is unsolved.
-
-                    DRAWN ONLY WHERE THERE IS SOMEWHERE TO GO -- see `canReshuffleRow`. A right row
-                    and a row whose pack shipped one arrangement both answer no, and the second is the
-                    shape the deployed API still answers with for some entries.
-
-                    AN ICON WITH A NAME, never a bare glyph. WCAG 2.5.3 wants the name to be the words
-                    a speaking player would use, and `Shuffle row 2` is what they would say; the path
-                    is aria-hidden decoration, exactly like the Right chip's tick. It stays icon-only
-                    because this press changes how the letters are ARRANGED and nothing else -- a
-                    worded button on every row would make a view control look like the way you answer.
-
-                    variant="quiet" BECAUSE IT SITS ON THE PLATE, not on the floor. quiet draws in
-                    --lull-muted, which contrast.test.ts holds at 4.5:1 on the plate (6.525:1 light,
-                    6.385:1 dark) -- the floor is where quiet is unreadable, and the old floor button
-                    was `default` for exactly that reason. No border, so four rows do not grow four
-                    boxed controls that read as a second column of answer fields.
-
-                    Tab order per row is this button, then the row's box: the scramble is not
-                    focusable, and DOM order is the order a player meets them.
-
-                    keepsFocusOnPress: the player presses this while typing, and a press that
-                    collapsed the software keyboard would take the rows they are reading with it. */}
-                {canReshuffleRow(index) && (
-                  <Button
-                    aria-label={`Shuffle row ${index + 1}`}
-                    className={SHUFFLE_BUTTON}
-                    keepsFocusOnPress
-                    onClick={() => reshuffle(index)}
-                    size="sm"
-                    variant="quiet"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      className="shrink-0"
-                      fill="none"
-                      height="18"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                      width="18"
+                    </>
+                  ) : pinnedIn(index).size === 0 ? (
+                    // The crossed-off tiles are drawn inside the hidden run, so they cost the
+                    // accessibility tree nothing; the name says the same thing in a sentence.
+                    <p
+                      aria-label={`${spellOut(displayOf(index))}${usedClause(displayOf(index), usedIn(index))}`}
+                      className={SCRAMBLE}
+                      role="img"
                     >
-                      {SHUFFLE_GLYPH.map((d) => (
-                        <path d={d} key={d} />
+                      <span aria-hidden="true">
+                        {[...displayOf(index)].map((letter, at) =>
+                          usedIn(index).has(at) ? (
+                            <span className={USED} key={at}>
+                              {letter}
+                            </span>
+                          ) : (
+                            letter
+                          ),
+                        )}
+                      </span>
+                    </p>
+                  ) : (
+                    <p className={SCRAMBLE}>
+                      {[...displayOf(index)].map((letter, at) => (
+                        <span
+                          aria-label={`${letter}${pinnedIn(index).has(at) ? ', revealed' : ''}${usedIn(index).has(at) ? ', used' : ''}`}
+                          className={tileClass(pinnedIn(index).has(at), usedIn(index).has(at))}
+                          key={at}
+                          role="img"
+                        >
+                          {letter}
+                        </span>
                       ))}
-                    </svg>
-                  </Button>
-                )}
-              </div>
-              <div className="flex items-center gap-[var(--lull-s3)]">
-                {/* The label is a SIBLING, never a wrapper: sr-only hides its subtree, so a wrapping
-                    label would take the box with it. htmlFor is the whole of the association. */}
-                <label className="sr-only" htmlFor={boxId(index)}>{`Answer ${index + 1} of 4`}</label>
-                {/* THE DESCRIPTION HAS TO BE TEXT, IN ITS OWN ELEMENT. Pointing aria-describedby at
-                    the role="img" paragraph above -- whose aria-label already holds this exact
-                    string -- computes to "" under this repo's dom-accessibility-api: a description is
-                    resolved from the target's text CONTENT, and the visible run in that paragraph is
-                    aria-hidden. The id would still resolve and every role query would still pass. The
-                    same sentence appears twice, in two elements, because naming and describing are
-                    separate computations with separate rules and one element cannot serve both.
+                    </p>
+                  )}
+                  {/* THE SHUFFLE, one per row, at the right end of the letters it moves. It used to be
+                      one button in the floor that stepped every row in play; on the row it sits beside
+                      the scramble it rearranges, says which row by its name, and costs the floor no
+                      control row while the board is unsolved.
 
-                    AND IT IS aria-hidden, which is not the contradiction it looks like. A description
-                    target is traversed by the accessible-description computation whether or not it is
-                    hidden -- verified against this repo's dom-accessibility-api, which returns the
-                    sentence either way. What aria-hidden removes is the SECOND reading: sr-only text
-                    is still in the browse order, so without it a reader moving down the board hears
-                    this sentence from the role="img" paragraph, again from this span, and a third time
-                    when the box takes focus. Twelve utterances of four sentences. Hidden, the span
-                    does the one job it exists for and nothing else. */}
-                <span aria-hidden="true" className="sr-only" id={lettersId(index)}>
-                  {describeRow(displayOf(index), pinnedIn(index))}
-                </span>
-                <input
-                  aria-describedby={lettersId(index)}
-                  // Answers are conventionally written in caps and normalizeAnswer folds case anyway,
-                  // so forced capitals on iOS only makes editing a mid-word typo worse. The rest is
-                  // the credential-shape opt-out: four adjacent text inputs at the bottom of a
-                  // viewport is the strongest form of that shape in the product, and these are the
-                  // attributes 1Password, LastPass and Chrome's own heuristics honor.
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  className={BOX}
-                  data-1p-ignore
-                  data-form-type="other"
-                  data-lpignore="true"
-                  // NO enterKeyHint AND NO onKeyDown, and the two came out together because they
-                  // were one thing. The hint named the OS keyboard's action key "Go" and the handler
-                  // made that key run Check; with Check gone there is nothing for the key to run, and
-                  // a key labeled "Go" that goes nowhere is worse than the plain Return the browser
-                  // gives an input that is in no form. There is nothing for it to do: the row locks
-                  // itself on the keystroke that makes it right, so submitting is not a step in this
-                  // game.
-                  id={boxId(index)}
-                  // The cap decode already enforces, said at the writer as well: a paste longer than
-                  // this would otherwise be stored and then refused on the next load, and the
-                  // player's four drafts would come back empty with nothing to explain it.
-                  maxLength={MAX_GUESS}
-                  // NO `name`. A named input is half of what a form autofill heuristic looks for, and
-                  // nothing here submits anything.
-                  onChange={(event) => change(index, event.target.value)}
-                  // readOnly, NOT disabled. A solved row takes no more keystrokes, but a disabled
-                  // input is dropped from the tab order and skipped by a screen reader's forms mode,
-                  // so the word the player just won with would become unreachable and unreadable.
-                  readOnly={rights[index]}
-                  // On the first row and undefined on the other three, never a ref that every row
-                  // writes: React calls a cleanup with null for each row on every render, so a
-                  // shared ref would end up holding whichever row rendered last. See `firstBox`.
-                  ref={index === 0 ? firstBox : undefined}
-                  spellCheck={false}
-                  type="text"
-                  // `shown`, so a row the ladder settled draws the answer it was handed. `guesses`
-                  // is the player's own typing and does not carry it -- see `shown` above.
-                  value={shown[index]}
-                />
-                {rights[index] && (
-                  <p className={CHIP}>
-                    <span aria-hidden="true">✓</span>
-                    {/* The word in its own element, so it can be found and asserted on its own rather
-                        than through the glyph beside it. The glyph is decoration; this is the fact. */}
-                    <span>Right</span>
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
+                      DRAWN ONLY WHERE THERE IS SOMEWHERE TO GO -- see `canReshuffleRow`. A right row
+                      and a row whose pack shipped one arrangement both answer no, and the second is the
+                      shape the deployed API still answers with for some entries.
+
+                      AN ICON WITH A NAME, never a bare glyph. WCAG 2.5.3 wants the name to be the words
+                      a speaking player would use, and `Shuffle row 2` is what they would say; the path
+                      is aria-hidden decoration, exactly like the Right chip's tick. It stays icon-only
+                      because this press changes how the letters are ARRANGED and nothing else -- a
+                      worded button on every row would make a view control look like the way you answer.
+
+                      variant="quiet" BECAUSE IT SITS ON THE PLATE, not on the floor. quiet draws in
+                      --lull-muted, which contrast.test.ts holds at 4.5:1 on the plate (6.525:1 light,
+                      6.385:1 dark) -- the floor is where quiet is unreadable, and the old floor button
+                      was `default` for exactly that reason. No border, so four rows do not grow four
+                      boxed controls that read as a second column of answer fields.
+
+                      Tab order per row is this button, then the row's box: the scramble is not
+                      focusable, and DOM order is the order a player meets them.
+
+                      keepsFocusOnPress: the player presses this while typing, and a press that
+                      collapsed the software keyboard would take the rows they are reading with it. */}
+                  {canReshuffleRow(index) && (
+                    <Button
+                      aria-label={`Shuffle row ${index + 1}`}
+                      className={SHUFFLE_BUTTON}
+                      keepsFocusOnPress
+                      onClick={() => reshuffle(index)}
+                      size="sm"
+                      variant="quiet"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        className="shrink-0"
+                        fill="none"
+                        height="18"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        viewBox="0 0 24 24"
+                        width="18"
+                      >
+                        {SHUFFLE_GLYPH.map((d) => (
+                          <path d={d} key={d} />
+                        ))}
+                      </svg>
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-[var(--lull-s3)]">
+                  {/* The label is a SIBLING, never a wrapper: sr-only hides its subtree, so a wrapping
+                      label would take the box with it. htmlFor is the whole of the association. */}
+                  <label className="sr-only" htmlFor={boxId(index)}>{`Answer ${index + 1} of 4`}</label>
+                  {/* THE DESCRIPTION HAS TO BE TEXT, IN ITS OWN ELEMENT. Pointing aria-describedby at
+                      the role="img" paragraph above -- whose aria-label already holds this exact
+                      string -- computes to "" under this repo's dom-accessibility-api: a description is
+                      resolved from the target's text CONTENT, and the visible run in that paragraph is
+                      aria-hidden. The id would still resolve and every role query would still pass. The
+                      same sentence appears twice, in two elements, because naming and describing are
+                      separate computations with separate rules and one element cannot serve both.
+
+                      AND IT IS aria-hidden, which is not the contradiction it looks like. A description
+                      target is traversed by the accessible-description computation whether or not it is
+                      hidden -- verified against this repo's dom-accessibility-api, which returns the
+                      sentence either way. What aria-hidden removes is the SECOND reading: sr-only text
+                      is still in the browse order, so without it a reader moving down the board hears
+                      this sentence from the role="img" paragraph, again from this span, and a third time
+                      when the box takes focus. Twelve utterances of four sentences. Hidden, the span
+                      does the one job it exists for and nothing else. */}
+                  <span aria-hidden="true" className="sr-only" id={lettersId(index)}>
+                    {describeRow(displayOf(index), pinnedIn(index))}
+                  </span>
+                  <input
+                    aria-describedby={lettersId(index)}
+                    // Answers are conventionally written in caps and normalizeAnswer folds case anyway,
+                    // so forced capitals on iOS only makes editing a mid-word typo worse. The rest is
+                    // the credential-shape opt-out: four adjacent text inputs at the bottom of a
+                    // viewport is the strongest form of that shape in the product, and these are the
+                    // attributes 1Password, LastPass and Chrome's own heuristics honor.
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    className={BOX}
+                    data-1p-ignore
+                    data-form-type="other"
+                    data-lpignore="true"
+                    // NO enterKeyHint AND NO onKeyDown, and the two came out together because they
+                    // were one thing. The hint named the OS keyboard's action key "Go" and the handler
+                    // made that key run Check; with Check gone there is nothing for the key to run, and
+                    // a key labeled "Go" that goes nowhere is worse than the plain Return the browser
+                    // gives an input that is in no form. There is nothing for it to do: the row locks
+                    // itself on the keystroke that makes it right, so submitting is not a step in this
+                    // game.
+                    id={boxId(index)}
+                    // The cap decode already enforces, said at the writer as well: a paste longer than
+                    // this would otherwise be stored and then refused on the next load, and the
+                    // player's four drafts would come back empty with nothing to explain it.
+                    maxLength={MAX_GUESS}
+                    // NO `name`. A named input is half of what a form autofill heuristic looks for, and
+                    // nothing here submits anything.
+                    onChange={(event) => change(index, event.target.value)}
+                    // readOnly, NOT disabled. A solved row takes no more keystrokes, but a disabled
+                    // input is dropped from the tab order and skipped by a screen reader's forms mode,
+                    // so the word the player just won with would become unreachable and unreadable.
+                    readOnly={rights[index]}
+                    // On the first row and undefined on the other three, never a ref that every row
+                    // writes: React calls a cleanup with null for each row on every render, so a
+                    // shared ref would end up holding whichever row rendered last. See `firstBox`.
+                    ref={index === 0 ? firstBox : undefined}
+                    spellCheck={false}
+                    type="text"
+                    // `shown`, so a row the ladder settled draws the answer it was handed. `guesses`
+                    // is the player's own typing and does not carry it -- see `shown` above.
+                    value={shown[index]}
+                  />
+                  {rights[index] && (
+                    <p className={CHIP}>
+                      <span aria-hidden="true">✓</span>
+                      {/* The word in its own element, so it can be found and asserted on its own rather
+                          than through the glyph beside it. The glyph is decoration; this is the fact. */}
+                      <span>Right</span>
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {/* The band class rides a wrapper rather than FloorBar itself because FloorBar takes no

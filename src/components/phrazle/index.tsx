@@ -7,6 +7,7 @@ import { startsSomeWord } from './prefixes'
 import { decode, encode } from './progress'
 import { punctuatedPhrase, punctuationOf } from './punctuation'
 import type { PhrazleSpentRung } from './rungs'
+import { CategoryHeading } from '@components/category-heading'
 import { FloorBar } from '@components/floor-bar'
 import { Keypad } from '@components/keypad'
 import { LookUp } from '@components/look-up'
@@ -536,6 +537,9 @@ export const PhrazleBoard = ({
   puzzle,
 }: PuzzleComponentProps<PhrazleData>): React.ReactNode => {
   const { answer, category } = puzzle.data
+  // '' for an older pack that shipped none, and for anything that is not a string: `data` is JSON
+  // off the network that isValidPuzzle leaves opaque, and an object rendered as a child throws.
+  const categoryText = typeof category === 'string' ? category : ''
 
   // THE ONE VALUE STILL READ OFF THE PACK, and it is guarded here because the worst case latches:
   // the shell persists progress before this renders, so a throw during render throws at mount
@@ -1218,23 +1222,23 @@ export const PhrazleBoard = ({
             scrolls under it. It is the board's FIRST child, which is the layout convention every
             hint-dock bench follows: the shell lays its hint control over this row's right end and
             the row reserves the room (`.lull-bench[data-hint-dock]` in index.css). A <div> rather
-            than the <p> it was, because it now carries a stacked layout with a control laid over it.
+            than a <p>, because it is a flex column with a control laid over it.
 
-            The two lines STACK: the category on top, read the way the cipher bench reads it --
-            what this phrase IS -- and the count beneath it. A pack stored before Phrazle shipped a
-            category has none, so the top line is absent and the count stands alone. */}
+            The count has the band to itself, centered on its one line. What this phrase IS opens
+            the plate below as a heading, read the way the cipher bench reads it, and scrolls away
+            with the plate rather than being repeated here. */}
         {/* `Guess 7`, never `Guess 7 of N`. There is no N: the board grows a row whenever the
             player needs one, so an "of" would have to name either a limit that does not exist or the
             row count the player can already see, which counts nothing. What is left is the one
             number that still means something -- how many attempts this phrase has taken. */}
-        <div className={SIGN_ROW}>
-          {category !== undefined && (
-            <span className="truncate text-[11.5px] font-semibold tracking-[0.11em] uppercase">{category}</span>
-          )}
-          {drawable && <span className="shrink-0">{`Guess ${spent}`}</span>}
-        </div>
+        <div className={SIGN_ROW}>{drawable && <span className="shrink-0">{`Guess ${spent}`}</span>}</div>
 
         <div className={PLATE} ref={plateRef}>
+          {/* First on the plate, above the instruction, so the category is the first thing a player
+              reads. The plate is measured for its WIDTH alone (see the observer above), so a heading
+              that wraps moves the grid down and resizes no tile. No category, no heading: an empty
+              <h2> would be a heading with no name. */}
+          {categoryText !== '' && <CategoryHeading className="mb-[var(--lull-s3)]">{categoryText}</CategoryHeading>}
           {/* SIBLINGS of the live region and in another band entirely, never inside it: text present
               at mount inside a live region is announced by nothing and clutters every later message.
               Both stay for the whole session, because the two things nobody can guess about this

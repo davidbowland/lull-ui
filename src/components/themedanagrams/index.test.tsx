@@ -127,11 +127,20 @@ describe('ThemedAnagramsBoard', () => {
 
     // The theme is ALWAYS shown, at every difficulty. There is no `category` field on this type and
     // no visibility rule -- hiding it would convert a one-answer puzzle into a several-answer one.
-    // The uppercase a player sees is the sign row's own styling; the pack ships `Kitchen tools`.
-    it('shows the theme all four rows are about', () => {
+    // It opens the plate as a heading, in the case the pack ships: `Kitchen tools`.
+    it('shows the theme all four rows are about, as a heading', () => {
       setup()
 
-      expect(screen.getByText('Kitchen tools')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Kitchen tools' })).toBeInTheDocument()
+    })
+
+    // '' passes the guard as a string and still draws nothing: an empty <h2> is a heading with no
+    // name.
+    it('draws no heading for an empty theme', () => {
+      setup({ ...themedAnagramsPuzzle, data: { ...themedAnagramsPuzzle.data, theme: '' } })
+
+      expect(screen.queryByRole('heading')).toBeNull()
+      expect(screen.getAllByRole('textbox')).toHaveLength(4)
     })
 
     // Pinned by VALUE rather than with toHaveTextContent, which is a whitespace-normalized
@@ -144,15 +153,26 @@ describe('ThemedAnagramsBoard', () => {
 
     // THE SIGN ROW IS THE BOARD'S FIRST ELEMENT CHILD, which is a layout convention the shell relies
     // on rather than a nicety: the shell lays its hint control over this band's right end from
-    // outside the board, and the two coincide only when the band is the first thing in it. The theme
-    // and the tally are asserted inside it so this cannot pass on an empty first child.
-    it('opens the board with the sign row', () => {
+    // outside the board, and the two coincide only when the band is the first thing in it. The tally
+    // is asserted inside it so this cannot pass on an empty first child.
+    it('opens the board with the sign row, holding the tally', () => {
       const { container } = setup()
-      const signRow = container.querySelector('.lull-board')?.firstElementChild
+      const signRow = container.querySelector('.lull-board')?.firstElementChild as HTMLElement
 
       expect(signRow).toHaveClass('lull-signrow')
-      expect(signRow).toContainElement(screen.getByText('Kitchen tools'))
-      expect(signRow).toContainElement(screen.getByText('0 of 4 right'))
+      expect(within(signRow).getByText('0 of 4 right')).toBeInTheDocument()
+    })
+
+    // The band holds the tally and nothing else: the theme is the heading on the plate, and is never
+    // repeated in the band, so a reader meets it once and the tally sits alone on the band's line.
+    it('keeps the theme out of the sign row', () => {
+      const { container } = setup()
+      const signRow = container.querySelector('.lull-signrow') as HTMLElement
+
+      expect(signRow).toHaveTextContent(/^0 of 4 right$/)
+      expect(screen.getAllByText('Kitchen tools')).toEqual([
+        screen.getByRole('heading', { level: 2, name: 'Kitchen tools' }),
+      ])
     })
   })
 
@@ -793,7 +813,7 @@ describe('ThemedAnagramsBoard', () => {
         data: { ...themedAnagramsPuzzle.data, entries } as unknown as ThemedAnagramsData,
       })
 
-      expect(screen.getByText('Kitchen tools')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Kitchen tools' })).toBeInTheDocument()
       expect(screen.queryAllByRole('textbox')).toHaveLength(0)
       expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull()
       expect(screen.queryByText(SOLVED)).toBeNull()
@@ -1546,7 +1566,7 @@ describe('ThemedAnagramsBoard', () => {
       setup(withEntries(entries))
 
       expect(screen.getByRole('region', { name: 'Themed Anagrams' })).toBeInTheDocument()
-      expect(screen.getByText('Kitchen tools')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Kitchen tools' })).toBeInTheDocument()
       expect(screen.getByText('0 of 4 right')).toHaveProperty('textContent', '0 of 4 right')
       expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull()
       // AND NO SHUFFLE. The buttons are drawn one per row, so a board with no rows has none -- where
@@ -1574,7 +1594,7 @@ describe('ThemedAnagramsBoard', () => {
   // The theme is the other unguarded read, and it is a different failure: an object rendered as a
   // React child throws `Objects are not valid as a React child` during render. One expression is the
   // whole guard, and these two tests are what make it a promise rather than a hedge in a table. The
-  // other arm of the same ternary is `shows the theme all four rows are about`, above.
+  // other arm of the same ternary is `shows the theme all four rows are about, as a heading`, above.
   describe('a theme that is not a string', () => {
     const objectTheme = {
       ...themedAnagramsPuzzle,
@@ -1588,6 +1608,7 @@ describe('ThemedAnagramsBoard', () => {
       expect(screen.getAllByRole('textbox')).toHaveLength(4)
       expect(screen.getByText('0 of 4 right')).toHaveProperty('textContent', '0 of 4 right')
       expect(screen.queryByText('Kitchen tools')).toBeNull()
+      expect(screen.queryByRole('heading')).toBeNull()
     })
 
     // AND IT TAKES A KEYSTROKE. A guard tested only at mount is tested in the one state where the

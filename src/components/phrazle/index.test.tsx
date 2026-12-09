@@ -284,19 +284,29 @@ describe('PhrazleBoard', () => {
       expect(screen.getByText('Guess 1')).toBeInTheDocument()
     })
 
-    // The category is a fact about the phrase, read beside the count rather than as a heading.
-    it('shows the category on the sign line', () => {
+    // The category opens the plate as a heading -- what this phrase IS, read first.
+    it('names the phrase with the category as a heading', () => {
       renderBoard()
 
-      expect(screen.getByRole('region', { name: 'Phrazle' })).toHaveTextContent('Saying')
-      expect(screen.getByText('Saying')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Saying' })).toBeInTheDocument()
     })
 
-    it('leaves the category out on an older pack that has none', () => {
+    it('draws no heading on an older pack that has no category', () => {
       renderBoard({ ...phrazlePuzzle, data: { answer: phrazlePuzzle.data.answer } })
 
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument()
       expect(screen.queryByText('Saying')).not.toBeInTheDocument()
       expect(screen.getByText('Guess 1')).toBeInTheDocument()
+    })
+
+    // The band holds the count and nothing else: the category is the heading on the plate, and is
+    // never repeated in the band, so a reader meets it once and the count sits alone on the band's line.
+    it('keeps the category out of the sign row', () => {
+      const { container } = renderBoard()
+      const sign = container.querySelector('.lull-signrow') as HTMLElement
+
+      expect(sign).toHaveTextContent(/^Guess 1$/)
+      expect(screen.getAllByText('Saying')).toEqual([screen.getByRole('heading', { level: 2, name: 'Saying' })])
     })
 
     // Seven, and now seven is ALL of them rather than one row's worth. The five rows of hidden tiles
@@ -2770,8 +2780,8 @@ describe('PhrazleBoard', () => {
     const paddingWidth = (element: Element | null, width: number): void => {
       Object.defineProperty(element, 'clientWidth', { configurable: true, value: width })
     }
-    // The plate is the element right after the sign row. Both are <div>s now -- the sign row was a
-    // <p> until it began carrying a stacked layout with the hint control laid over it -- so the plate
+    // The plate is the element right after the sign row. Both are <div>s now -- the sign row is a
+    // flex column with the hint control laid over it, not a <p> -- so the plate
     // is found by its place beside the row rather than as the section's first div.
     const plateOf = (board: HTMLElement): Element | null => board.querySelector(':scope > .lull-signrow + div')
 
