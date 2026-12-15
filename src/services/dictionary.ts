@@ -4,14 +4,14 @@ import { RetryState } from '@types'
 // The version is in the URL, so the response is genuinely immutable: `cache-control: public,
 // max-age=31536000, immutable` and the Cache API entry agree and neither is load-bearing on the
 // other.
-export const DICTIONARY_VERSION = 'v1'
+export const DICTIONARY_VERSION = 'v2'
 
 // Matching src/services/lull.ts, and not a number chosen fresh. `fetch` has no timeout of its own
 // and the axios instance this replaces carries 35_000, so a bare fetch would quietly give this one
 // request the only unbounded wait in the app.
 export const DICTIONARY_TIMEOUT_MS = 35_000
 
-// The prefix is what stops the exemption in public/sw.js drifting into a hard-coded 'lull-dict-v1'
+// The prefix is what stops the exemption in public/sw.js drifting into a hard-coded 'lull-dict-v2'
 // in two places.
 export const DICT_CACHE_PREFIX = 'lull-dict-'
 export const DICT_CACHE_NAME = `${DICT_CACHE_PREFIX}${DICTIONARY_VERSION}`
@@ -22,16 +22,39 @@ export const RETRY_CAP_MS = 60_000
 
 const url = (): string => `${process.env.NEXT_PUBLIC_LULL_API_BASE_URL}/dictionary/${DICTIONARY_VERSION}`
 
-// One uppercase word per line, sorted, every entry 3-7 letters. BLANK LINES DROPPED rather than
-// stored, because an empty string in the set would make everyWordInDictionary true for a word that
-// split to nothing -- the exact clause is-valid-guess.ts calls load-bearing.
-export const parseDictionary = (text: string): ReadonlySet<string> =>
-  new Set(
-    text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0),
-  )
+// What one download holds. `familiar` is a SUBSET of `words`: the words a player is likely to know,
+// which is the backend's judgment and never this app's. Both come out of one parse of one body, so
+// the two cannot arrive separately or disagree.
+export interface Dictionary {
+  familiar: ReadonlySet<string>
+  words: ReadonlySet<string>
+}
+
+const FAMILIAR_MARK = '*'
+
+// One uppercase word per line, sorted, every entry 2-11 letters, and a familiar word ends in `*`
+// (STRESSFUL*). THE MARK IS STRIPPED BEFORE ANYTHING IS STORED, because a set holding `STRESSFUL*`
+// would refuse a player who typed STRESSFUL.
+//
+// BLANK LINES DROPPED rather than stored, because an empty string in the set would make
+// everyWordInDictionary true for a word that split to nothing -- the exact clause is-valid-guess.ts
+// calls load-bearing. The check runs on the stripped word, so a line holding only a mark goes too.
+export const parseDictionary = (text: string): Dictionary => {
+  const familiar = new Set<string>()
+  const words = new Set<string>()
+
+  for (const line of text.split('\n')) {
+    const entry = line.trim()
+    const isFamiliar = entry.endsWith(FAMILIAR_MARK)
+    const word = isFamiliar ? entry.slice(0, -FAMILIAR_MARK.length) : entry
+    if (word.length === 0) continue
+
+    words.add(word)
+    if (isFamiliar) familiar.add(word)
+  }
+
+  return { familiar, words }
+}
 
 // FULL jitter -- uniform over [0, ceiling), not ceiling plus or minus a wobble. Without it a
 // coordinated app update produces a synchronized retry storm, which is the same event one second
@@ -85,7 +108,7 @@ const openDictCache = async (): Promise<Cache | null> => {
   }
 }
 
-export const readCachedDictionary = async (): Promise<ReadonlySet<string> | null> => {
+export const readCachedDictionary = async (): Promise<Dictionary | null> => {
   const cache = await openDictCache()
   if (cache === null) return null
 
@@ -137,7 +160,7 @@ const store = async (response: Response): Promise<void> => {
 export const fetchDictionary = async (
   now: () => number = Date.now,
   random: () => number = Math.random,
-): Promise<ReadonlySet<string> | null> => {
+): Promise<Dictionary | null> => {
   try {
     // fetch, not the axios instance in lull.ts. Two structural reasons: caches.put takes a Response
     // and axios returns a parsed body with no Response to store, and the non-2xx is the branch this
@@ -156,10 +179,12 @@ export const fetchDictionary = async (
     // re-fetches it. The board would then be enabled by a set that rejects every word a player can
     // type -- on, silent about why, and unrecoverable short of clearing site data.
     //
-    // It is also the one state a caller cannot see. `null` and a set are what separate "no
-    // dictionary, say so" from "ready"; an empty set reads as ready. So it takes the failure branch
-    // like any other, and the route's own contract is the floor -- 51,852 words, so zero is not a
-    // short list, it is a body that was not a word list.
+    // It is also the one state a caller cannot see. `null` and a dictionary are what separate "no
+    // dictionary, say so" from "ready"; an empty one reads as ready. So it takes the failure branch
+    // like any other, and the route's own contract is the floor -- about 140,000 words, so zero is
+    // not a short list, it is a body that was not a word list.
+    //
+    // ONLY `words` IS ASKED. A list that marks no word familiar still answers every guess.
     // CLONED BEFORE THE BODY IS READ, AND THIS LINE HAS TO STAY ABOVE THE `text()` BELOW. A Response
     // body is a one-shot stream and `clone()` THROWS `TypeError` once it is disturbed -- it does not
     // return a stale copy, it fails. Cloning after the read sends every successful 200 into the
@@ -173,8 +198,8 @@ export const fetchDictionary = async (
     // not have the behavior this line exists for. Verified against undici directly rather than
     // against a test.
     const forCache = response.clone()
-    const words = parseDictionary(await response.text())
-    if (words.size === 0) {
+    const dictionary = parseDictionary(await response.text())
+    if (dictionary.words.size === 0) {
       console.error('dictionary fetch returned no words', { url: url() })
       writeDictRetry(scheduleRetry(readDictRetry(), now, random))
       return null
@@ -182,7 +207,7 @@ export const fetchDictionary = async (
 
     await store(forCache)
     clearDictRetry()
-    return words
+    return dictionary
   } catch (error: unknown) {
     console.error('dictionary fetch failed', { error })
     writeDictRetry(scheduleRetry(readDictRetry(), now, random))

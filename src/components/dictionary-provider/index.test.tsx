@@ -5,11 +5,17 @@ import { DictionaryProvider, useDictionary } from './index'
 import { writeDictRetry, writePack, writeProgress } from '@services/storage'
 import { goFigurePuzzle, pack, packDate, phrazlePack, phrazlePuzzleId } from '@test/__mocks__'
 
-// A probe rather than an assertion on internals: the provider publishes two facts and this is the
-// only way to read them the way a consumer does.
+// A probe rather than an assertion on internals: the provider publishes its facts through a
+// hook, and this is the only way to read them the way a consumer does.
 const Probe = (): React.ReactNode => {
   const { status, words } = useDictionary()
   return <p>{`${status}:${words === null ? 'none' : words.size}`}</p>
+}
+
+// The third fact, read on its own so the two-part text above stays readable in every other test.
+const FamiliarProbe = (): React.ReactNode => {
+  const { familiar, words } = useDictionary()
+  return <p>{`${[...(familiar ?? [])].join(',')} of ${[...(words ?? [])].join(',')}`}</p>
 }
 
 // The same probe with its renders counted, for the one test that is about how often a consumer is
@@ -94,7 +100,7 @@ describe('DictionaryProvider', () => {
   const mount = async (): Promise<ReturnType<typeof render>> => mountWith(() => 1_000)
 
   // PACKS FIRST, DICTIONARY LAST. No pack that needs one, no request -- which is what keeps a
-  // player who never opens a Phrazle from paying ~123KB for one.
+  // player who never opens a Phrazle from paying ~360KB for one.
   //
   // It reads `loading` rather than `absent` and that is unobservable rather than wrong: nothing on
   // this device consults the status at all, because both surfaces read it only under
@@ -145,6 +151,22 @@ describe('DictionaryProvider', () => {
 
     expect(screen.getByText('ready:3')).toBeInTheDocument()
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('publishes the familiar words beside the list it downloaded', async () => {
+    const fetchSpy = setup()
+    writePack(packDate, phrazlePack)
+    fetchSpy.mockResolvedValueOnce(okResponse('HOLD\nSTRESSFUL*\n'))
+
+    await act(async () => {
+      render(
+        <DictionaryProvider now={() => 1_000} random={() => 0.5}>
+          <FamiliarProbe />
+        </DictionaryProvider>,
+      )
+    })
+
+    expect(screen.getByText('STRESSFUL of HOLD,STRESSFUL')).toBeInTheDocument()
   })
 
   // A DEVICE THAT CANNOT KEEP A PACK STILL GETS A WORD LIST. `somethingNeedsIt` scans the cached
@@ -466,7 +488,7 @@ describe('DictionaryProvider', () => {
   // The second request never settles, so the window this test is about stays open for the
   // assertion rather than closing before it can be read.
   //
-  // REDDENS ON: putting `publish({ status: 'loading', words: null })` back above the fetch -- the
+  // REDDENS ON: putting `publish({ familiar: null, status: 'loading', words: null })` back above the fetch -- the
   // probe then reads loading:none while the retry is in flight.
   it('leaves a player on "not here" while it retries rather than flipping them back to "still looking"', async () => {
     const fetchSpy = setup()
@@ -491,8 +513,8 @@ describe('DictionaryProvider', () => {
 
   // A PUBLISH IS NEWS, NOT A HEARTBEAT, and this is the common shape of the failure above: absent,
   // with a schedule that is not due yet. Every STORAGE_EVENT re-entered `run`, opened the Cache API
-  // -- a cross-process call -- and published { status: 'absent', words: null } all over again: the
-  // same two facts under a new object identity, which is a change to React and re-renders every
+  // -- a cross-process call -- and published { familiar: null, status: 'absent', words: null } all over again:
+  // the same facts under a new object identity, which is a change to React and re-renders every
   // consumer in the app, PuzzleFrame and every ShelfRow, on every keystroke of whatever board the
   // player happens to be on.
   //
@@ -670,14 +692,38 @@ describe('DictionaryProvider', () => {
       expect(fetchSpy).not.toHaveBeenCalled()
     })
 
+    // The cache has its own publish in `run`, so it can lose the familiar words on its own.
+    it('publishes the familiar words it finds in the cache', async () => {
+      setup()
+      writePack(packDate, phrazlePack)
+      Object.assign(globalThis, {
+        caches: {
+          open: () =>
+            Promise.resolve({
+              match: () => Promise.resolve({ text: () => Promise.resolve('HOLD\nSTRESSFUL*\n') }),
+            }),
+        },
+      })
+
+      await act(async () => {
+        render(
+          <DictionaryProvider now={() => 1_000} random={() => 0.5}>
+            <FamiliarProbe />
+          </DictionaryProvider>,
+        )
+      })
+
+      expect(screen.getByText('STRESSFUL of HOLD,STRESSFUL')).toBeInTheDocument()
+    })
+
     // THE FIRST PAINTED FRAME OF A COLD OPEN, which is the one the shell used to lie on. The Cache
-    // API is cross-process and this read is followed by a 123KB body and a 51,852-entry Set build,
+    // API is cross-process and this read is followed by a 1.3MB body and a Set build of 140,000 words,
     // so it settles on a task rather than a microtask -- while the pack the frame and the shelf read
     // comes straight out of localStorage and is on screen first. The stub holds `caches.open` open
     // to make that ordering explicit rather than incidental.
     //
-    // REDDENS ON: the provider's useState initial value put back to { status: 'absent', words: null }
-    // -- the first assertion then reads absent:none, which is the state both surfaces turn into a
+    // REDDENS ON: the provider's useState initial value put back to { familiar: null, status: 'absent',
+    // words: null } -- the first assertion then reads absent:none, which is the state both surfaces turn into a
     // sentence telling a player with the word list already downloaded to reconnect.
     it('says it is still looking until the cache has answered', async () => {
       const fetchSpy = setup()

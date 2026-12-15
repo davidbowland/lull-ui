@@ -32,7 +32,7 @@
  * keypad, hint-bar), four import @rules/*, and cryptogram, phrazle and themedanagrams import @registry
  * itself. A pure function is the lightest thing on that list.
  *
- * The line that IS real is about a board's PROPS -- six of them, no router, no storage, no API client,
+ * The line that IS real is about a board's PROPS -- seven of them, no router, no storage, no API client,
  * a FACT and never a CAPABILITY -- and importing a module does not touch it. `seededRandom` reads
  * nothing, writes nothing, and names no destination; a board that calls it learns a number.
  *

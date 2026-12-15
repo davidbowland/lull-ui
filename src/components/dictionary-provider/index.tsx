@@ -6,6 +6,9 @@ import { cachedPackDates, readDictRetry, readPack, STORAGE_EVENT } from '@servic
 import { RetryState } from '@types'
 
 export interface DictionaryState {
+  // The words the list marks as familiar, every one of them also in `words`. Null exactly when
+  // `words` is, because one parse produces both. Required, so no publish can forget it.
+  familiar: ReadonlySet<string> | null
   // Three states and no error, because a player can do exactly one thing about a missing word list
   // -- be online -- and the shelf says so in six words. There is no toast, no retry button, and no
   // progress bar anywhere downstream of this.
@@ -37,12 +40,13 @@ export interface DictionaryState {
 //
 // EXPORTED FOR THE SHELL'S TESTS, which supply a state directly instead of driving a network. A
 // BOARD MAY NOT IMPORT IT, and neither may anything under src/components that a board renders --
-// that is the whole line the sixth prop draws: the board's contract is readable off
+// that is the whole line the sixth and seventh props draw: the board's contract is readable off
 // PuzzleComponentProps, and a context is exactly the thing that is not.
-export const DictionaryContext = createContext<DictionaryState>({ status: 'absent', words: null })
+export const DictionaryContext = createContext<DictionaryState>({ familiar: null, status: 'absent', words: null })
 
-// The shell's hook, and only the shell's. PuzzleFrame reads it and hands the set down as the sixth
-// prop; the shelf reads it to decide whether a row is a link. A BOARD MAY NEVER CALL IT.
+// The shell's hook, and only the shell's. PuzzleFrame reads it and hands the two sets down as the
+// sixth and seventh props; the shelf reads it to decide whether a row is a link. A BOARD MAY NEVER
+// CALL IT.
 export const useDictionary = (): DictionaryState => useContext(DictionaryContext)
 
 // PACKS FIRST, DICTIONARY LAST. A device holding packs that need no word list does not ask for one,
@@ -69,18 +73,18 @@ interface DictionaryProviderProps {
 }
 
 // THE SHELL'S, and nobody should move it. It owns the fetch, the Cache API, the retry state and
-// the timers, and it publishes the two facts the shell needs. One provider means one fetch per app
-// open however many surfaces read it, and the 51,852-entry Set is built once rather than per board
-// mount.
+// the timers, and it publishes the three facts the shell needs. One provider means one fetch per app
+// open however many surfaces read it, and the Set of about 140,000 words is built once rather than
+// per board mount.
 export const DictionaryProvider = ({
   children,
   now = Date.now,
   random = Math.random,
 }: DictionaryProviderProps): React.ReactNode => {
   // 'loading' AND NOT 'absent', which is the one place this differs from DictionaryContext's default
-  // above. `readCachedDictionary` is asynchronous -- a cross-process Cache API call, a 123KB body
-  // read and a 51,852-entry Set build -- while the frame's `readPack` is synchronous, so on a cold
-  // open the first painted frame lands well before the cache has answered. Starting at 'absent' made
+  // above. `readCachedDictionary` is asynchronous -- a cross-process Cache API call, a 1.3MB body
+  // read and a Set build of about 140,000 words -- while the frame's `readPack` is synchronous, so
+  // on a cold open the first painted frame lands well before the cache has answered. Starting at 'absent' made
   // that frame say "Phrazle needs a one-time download" on a device that had the word list, and put
   // "Needs a connection to set up." on a shelf row that needed neither.
   //
@@ -94,7 +98,7 @@ export const DictionaryProvider = ({
   // the counterexample -- it plays `readPack(date) ?? fetched`, so it mounts boards from packs that
   // were never stored -- which is why `run`'s pack scan now treats an EMPTY index as "we have been
   // told nothing" rather than as "no". See the note there.
-  const [state, setState] = useState<DictionaryState>({ status: 'loading', words: null })
+  const [state, setState] = useState<DictionaryState>({ familiar: null, status: 'loading', words: null })
 
   // Exactly as usePrefetch does it: `online` fires on every transition and a flapping connection
   // fires it for minutes, so without this a reconnect during an in-flight request starts a second.
@@ -104,8 +108,9 @@ export const DictionaryProvider = ({
   // which re-runs the effect below, which detaches and re-attaches four listeners on every change.
   // A ref is the same fact with no render in it.
   const statusRef = useRef<DictionaryState['status']>('loading')
-  // The other half of the published value, kept for the same reason and used for one thing: telling
-  // a republish of the same two facts apart from a real change. See `publish`.
+  // The rest of the published value, kept for the same reason and used for one thing: telling a
+  // republish of the same facts apart from a real change. See `publish`.
+  const familiarRef = useRef<DictionaryState['familiar']>(null)
   const wordsRef = useRef<DictionaryState['words']>(null)
   // THE SCHEDULE, HELD IN MEMORY AS WELL AS ON DISK, because a device that cannot write it still has
   // to honor it. `lull:dict:retry` is a NEW key, so a full localStorage refuses it while the packs
@@ -144,12 +149,15 @@ export const DictionaryProvider = ({
   // consumer in the app -- PuzzleFrame and every ShelfRow -- and a fresh object is a change to React
   // however identical its contents. `run` is re-entered on every STORAGE_EVENT, which is every move
   // a player makes, and the common case downstream of a failed attempt is republishing `absent` with
-  // no words: the same two facts, a new identity, a re-render of the whole tree per keystroke. The
-  // words are compared by IDENTITY on purpose -- one provider builds one 51,852-entry Set and hands
-  // the same one out, so a different set really is different news.
+  // no words: the same facts, a new identity, a re-render of the whole tree per keystroke. Both sets
+  // are compared by IDENTITY on purpose -- one provider builds each Set once and hands the same one
+  // out, so a different set really is different news.
   const publish = useCallback((next: DictionaryState): void => {
     if (!alive.current) return
-    if (next.status === statusRef.current && next.words === wordsRef.current) return
+    if (next.status === statusRef.current && next.words === wordsRef.current && next.familiar === familiarRef.current) {
+      return
+    }
+    familiarRef.current = next.familiar
     statusRef.current = next.status
     wordsRef.current = next.words
     setState(next)
@@ -182,7 +190,7 @@ export const DictionaryProvider = ({
     // session.
     //
     // The healthy path paid for it too: a re-read and a re-parse of the whole word list into a fresh
-    // 51,852-entry Set, and a new context object through the entire app, per move.
+    // Set of about 140,000 words, and a new context object through the entire app, per move.
     if (statusRef.current === 'ready') return
     if (inFlight.current) return
 
@@ -209,7 +217,7 @@ export const DictionaryProvider = ({
       // this is not the "we have not looked yet" window the initial state describes -- it is "we
       // looked, it is not here, and we are waiting before asking again", which is exactly what the
       // player can act on by getting online.
-      publish({ status: 'absent', words: null })
+      publish({ familiar: null, status: 'absent', words: null })
       arm(scheduled.nextAt)
       return
     }
@@ -235,7 +243,7 @@ export const DictionaryProvider = ({
     try {
       const cached = await readCachedDictionary()
       if (cached !== null) {
-        publish({ status: 'ready', words: cached })
+        publish({ ...cached, status: 'ready' })
         return
       }
 
@@ -247,9 +255,9 @@ export const DictionaryProvider = ({
       // "Getting this puzzle ready…" and back on every retry, as often as once a minute, and the
       // whole tree re-rendered twice for it. A guard whose false arm is unreachable would just be
       // the same dead line with an `if` in front of it.
-      const words = await fetchDictionary(now, random)
-      if (words === null) {
-        publish({ status: 'absent', words: null })
+      const fetched = await fetchDictionary(now, random)
+      if (fetched === null) {
+        publish({ familiar: null, status: 'absent', words: null })
         // The schedule fetchDictionary just persisted is what says WHEN to try again, and a device
         // that cannot store one -- quota, blocked cookies, a partitioned context -- computes the
         // same schedule here and keeps it in memory instead. NOT A TIMER FROM THE CURRENT INSTANT:
@@ -284,7 +292,7 @@ export const DictionaryProvider = ({
       // fetchDictionary cleared the stored schedule on its way out; this is the same clearing for
       // the copy that was never stored.
       scheduleRef.current = null
-      publish({ status: 'ready', words })
+      publish({ ...fetched, status: 'ready' })
     } finally {
       // IN A FINALLY, on every path. This is what makes the 35-second timeout in the service worth
       // having at all: without it a hang behind a captive portal would leave this ref set and block
