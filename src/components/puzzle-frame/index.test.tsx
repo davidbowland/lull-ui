@@ -208,7 +208,7 @@ describe('PuzzleFrame', () => {
     //
     // `dictionary` and `familiarWords` are FACTS rather than CAPABILITIES -- sets of strings and no
     // callable, carrying no URL, no version, no status and no way to ask for more. Every board is
-    // handed both, including the four that read nothing off it, because that keeps the wiring
+    // handed both, including the five that read nothing off them, because that keeps the wiring
     // to ONE mount site a grep can find.
     it('hands the board seven props and nothing else', async () => {
       setup()

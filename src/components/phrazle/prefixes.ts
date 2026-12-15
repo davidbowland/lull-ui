@@ -1,11 +1,12 @@
-// WHETHER A HALF-TYPED WORD CAN STILL BECOME A WORD IN THE LIST, answered in O(log n) per keystroke.
+// WHICH WORDS IN THE LIST A HALF-TYPED WORD CAN STILL BECOME, and whether there are any, found by
+// binary search on each keystroke.
 //
 // NOT A RULE, and it does not live in src/rules/ for the reason CLAUDE.md gives: nothing in
 // lull-api/src/ imports it. It never decides whether a guess is accepted -- isValidGuess still does
-// that at Guess -- it only lets the board say "no" a few letters earlier than the gate would. A
-// prefix that survives here can still be refused at Guess, and a complete word is never judged by
-// this file: the board asks everyWordInDictionary about those, so the verdict on a finished word is
-// the rule's verdict and nobody else's.
+// that at Guess -- it only lets the board say "no" a few letters earlier than the gate would, and
+// lets the word help offer the words that are left. A prefix that survives here can still be refused at
+// Guess, and a complete word is never judged by this file: the board asks everyWordInDictionary about
+// those, so the verdict on a finished word is the rule's verdict and nobody else's.
 //
 // SORTED ARRAYS, ONE PER WORD LENGTH, rather than a trie or a set of every prefix. The list runs to
 // about 141,000 words; a prefix set would hold several times that many strings, and a trie is a
@@ -19,10 +20,10 @@
 // UTF-16 code unit, so the array is sorted by the same relation the search walks it with. A
 // localeCompare on either side alone would put the run somewhere the other does not look.
 //
-// CACHED PER SET, weakly. The shell hands the board one live Set and keeps handing it the same one,
-// so the arrays are built once per dictionary rather than once per mount, and a superseded
-// dictionary takes its arrays with it when it is collected. Rebuilding on identity rather than on
-// content is right for the same reason: a new Set is a new dictionary.
+// CACHED PER SET, weakly. The shell hands the board two live Sets, the list and its familiar words,
+// and keeps handing it the same two, so the arrays are built once per Set rather than once per mount,
+// and a superseded Set takes its arrays with it when it is collected. Rebuilding on identity rather
+// than on content is right for the same reason: a new Set is a new list.
 const cache = new WeakMap<ReadonlySet<string>, Map<number, string[]>>()
 
 const byLength = (dictionary: ReadonlySet<string>): Map<number, string[]> => {

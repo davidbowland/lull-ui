@@ -2203,10 +2203,10 @@ describe('PhrazleBoard', () => {
     // exactly, where a letterless ciphertext yields no squares and every handler becomes a no-op
     // with no crash. A key that answers nothing reads as a broken key.
     //
-    // Named by its letter alone rather than by a fourth state sentence: `the row is full` is true of
+    // Named by its letter alone rather than by a fourth state sentence: `every tile is full` is true of
     // a board with no row and says the wrong thing, and §7.4 has exactly three forms.
     //
-    // REDDENS ON: dropping `noteForKey`'s `!drawable` arm, which names the key `T, the row is full`
+    // REDDENS ON: dropping `noteForKey`'s `!drawable` arm, which names the key `T, every tile is full`
     // on a board with no row.
     it('draws the pad and answers every key with the standing line', async () => {
       const { user } = renderBoard(broken({ answer: '' }))
@@ -2335,8 +2335,8 @@ describe('PhrazleBoard', () => {
     })
 
     // A composing tile is named by its letter and an empty one is named `Empty` -- one stop each for
-    // a screen reader working the row, and never a button: 126 buttons is 126 tab stops for elements
-    // nothing can do anything with.
+    // a screen reader working the row, and never a button: a button per tile is a tab stop per tile for
+    // elements nothing can do anything with.
     //
     // REDDENS ON: `tileName` returning `shown` for an unmarked tile, which leaves the six untyped
     // tiles with no accessible name at all. The pair is the assertion -- one name that is the letter
@@ -2456,7 +2456,7 @@ describe('PhrazleBoard', () => {
     // `/^(A|BUTTON)$/` to `/^(BUTTON)$/` left all 114 tests green, because only pad keys were ever
     // focused when Enter was pressed. The shell's spine draws its breadcrumbs as <a> and they are in
     // the tab order on this bench, so without the arm a keyboard player pressing Enter on the `Lull`
-    // crumb has the navigation swallowed by preventDefault AND spends one of six permanent attempts
+    // crumb has the navigation swallowed by preventDefault AND spends a permanent guess
     // -- and this bench has no Undo by design.
     //
     // The link is rendered as a SIBLING rather than through renderBoard, for the same reason the
@@ -2583,7 +2583,7 @@ describe('PhrazleBoard', () => {
   // a hint dock -- and the sheet drops down over the grid. A keyboard player who opens a
   // hint to check a row is standing in the sheet's modal dialog -- on its Close button, or on its
   // body, which is focusable precisely so the sheet can be scrolled -- and every keystroke made
-  // there still reached the board: Enter spent one of six attempts on a row the player could not
+  // there still reached the board: Enter spent a guess on a row the player could not
   // see, and THIS BENCH HAS NO UNDO BY DESIGN.
   describe('the hint sheet lying over the board', () => {
     const CLOSE_TO_TYPE = 'Close the hints to type.'
@@ -2646,7 +2646,7 @@ describe('PhrazleBoard', () => {
     // committed the guess.
     //
     // REDDENS ON: dropping the sheet guard from onKeyDown -- onProgress is then called with
-    // {"guesses":["TOE HOLD"]} and one of six attempts is gone with no way back.
+    // {"guesses":["TOE HOLD"]} and a guess is spent with no way back.
     it('refuses an Enter pressed on the sheet and spends no guess', async () => {
       const { container, user } = renderWithHints('2026-08-18:phrazle:sheet-enter')
       await openTheSheet(user)

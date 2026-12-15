@@ -138,7 +138,7 @@ export const FloorBar = ({
   >
     {/* The band, not the region. `relative` is what the resting line is measured against, and
         `shrink-0` is what the ribbon used to carry itself -- the 52px belongs to the band now that
-        two things can occupy it. */}
+        more than the ribbon can occupy it. */}
     <div className="relative shrink-0">
       <p
         // role="status" carries an implicit aria-atomic="true" in ARIA 1.2, under which every new
