@@ -8,7 +8,7 @@
 // the rule's verdict and nobody else's.
 //
 // SORTED ARRAYS, ONE PER WORD LENGTH, rather than a trie or a set of every prefix. The list runs to
-// about 52,000 words; a prefix set would hold several times that many strings, and a trie is a
+// about 141,000 words; a prefix set would hold several times that many strings, and a trie is a
 // structure to maintain. A sorted array answers "does any word start with P" with one binary search:
 // find the first word not less than P, and P is a live prefix exactly when that word starts with P,
 // because every word that starts with P sorts into one contiguous run beginning there. Splitting by

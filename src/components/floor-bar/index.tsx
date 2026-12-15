@@ -1,6 +1,11 @@
 import React from 'react'
 
 export interface FloorBarProps {
+  // A control that borrows the ribbon's band while there is nothing to say. It is drawn OVER the live
+  // region and never inside it, so its arrival announces nothing, and a message always wins: the
+  // control is not drawn until the message goes. A board that passes this passes no `resting` beside
+  // it, because the two would be drawn in the same place.
+  action?: React.ReactNode
   children: React.ReactNode
   // The half of an announcement a SIGHTED player is already reading off the board. It is announced
   // with the message and never drawn, so the ribbon says one short thing and a screen reader hears
@@ -119,6 +124,7 @@ const RESTING =
   'leading-[1.35] text-[var(--lull-floor-muted)]'
 
 export const FloorBar = ({
+  action,
   children,
   detail = '',
   message,
@@ -166,6 +172,7 @@ export const FloorBar = ({
           </>
         )}
       </p>
+      {message === '' && action !== undefined && <div className="absolute inset-0">{action}</div>}
       {/* Not aria-hidden. It is ordinary standing text in the floor, read in place by a screen
           reader the way the board's own instruction is, and it is outside the live region so
           leaving it there costs no announcement. */}

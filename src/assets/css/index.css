@@ -665,6 +665,42 @@ body {
   outline: none;
 }
 
+/* PHRAZLE'S WORD STRIP, in the ribbon's 52px band. The words scroll sideways inside it and Close, its
+   sibling, does not move. `contain` keeps a swipe past the last word from becoming the browser's back
+   gesture. */
+.lull-words {
+  align-items: center;
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--lull-s2);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-left: var(--lull-s3);
+  padding-right: var(--lull-s3);
+  scrollbar-width: none;
+}
+
+/* A wheel cannot scroll sideways, so a mouse gets a scrollbar to hold, and shorter words to make room
+   for it. Without it the words past the edge are out of a mouse's reach. */
+@media (hover: hover) and (pointer: fine) {
+  .lull-words {
+    scrollbar-color: var(--lull-floor-muted) transparent;
+    scrollbar-width: thin;
+  }
+
+  .lull-words > button {
+    min-height: 36px;
+  }
+}
+
+/* Inset, because the strip is a scroller in a band 8px taller than a word and the global ring needs
+   10. Unlayered for the reason .lull-hint-target is. */
+.lull-words > button:focus-visible,
+.lull-words-close:focus-visible {
+  outline-offset: -4px;
+}
+
 /* Weightless float: things rise and settle without apparent mass. The resting state is
    authored VISIBLE and the rise is enhancement, so a page whose animation never runs —
    JS disabled, reduced motion, an observer that never fires — renders complete rather

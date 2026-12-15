@@ -7,6 +7,8 @@ import { startsSomeWord } from './prefixes'
 import { decode, encode } from './progress'
 import { punctuatedPhrase, punctuationOf } from './punctuation'
 import type { PhrazleSpentRung } from './rungs'
+import { wordHelp, WordHelp } from './word-help'
+import { WordHelpBar } from './word-help-bar'
 import { CategoryHeading } from '@components/category-heading'
 import { FloorBar } from '@components/floor-bar'
 import { Keypad } from '@components/keypad'
@@ -177,7 +179,7 @@ const NOT_IN_LIST = (word: string): string => `${word} isn’t in the word list.
 // or when Guess is pressed -- and until then the sentence stops at the fact.
 //
 // ONE NOUN EVERYWHERE, AND IT IS `in the word list`. Never `isn't a word`: the list runs to about
-// 52,000 entries and real English falls outside it, so a claim about English is one this board
+// 141,000 entries and real English falls outside it, so a claim about English is one this board
 // cannot support and a player holding a perfectly good word would be told they were wrong.
 //
 // A SECOND FUNCTION RATHER THAN A SLICE OF THE FIRST. Deriving one from the other -- splitting
@@ -195,6 +197,12 @@ const noWordStarts = (prefix: string, length: number): string =>
 // without a full stop. A second function rather than a slice of the first, on notInList's reasoning.
 const noWordStartsClause = (prefix: string, length: number): string =>
   `the word list has no ${length}-letter word starting with ${prefix}`
+// `Filled in`, never `SUSTAINED is in`: the keys on this bench are named `S, in the phrase`, so `is in`
+// reads as a claim about the answer. `Delete takes it back` names the key and what one press does.
+const filledIn = (word: string): string => `Filled in ${word}. Delete takes it back.`
+// The same fact for a fill that also fills the row, where the ribbon's drawn sentence is about Guess.
+// Heard and not drawn, because a player who can see the row has just watched the word arrive.
+const filledInDetail = (word: string): string => `Filled in ${word}.`
 const FINISHED = 'This board is finished. Press Again to start over.'
 // goFigure's sentence verbatim, because it is the same refusal for the same reason on another
 // bench: a sheet is lying over the board and the keyboard is writing underneath it. A player who
@@ -530,6 +538,7 @@ const keyStatuses = (
 // the sixth prop.
 export const PhrazleBoard = ({
   dictionary,
+  familiarWords,
   onProgress,
   onReset,
   onSolved,
@@ -586,6 +595,10 @@ export const PhrazleBoard = ({
   // before it can index past the end of `answerWords`.
   const { hints = [] } = decode(progress, phrase)
   const [typed, setTyped] = useState('')
+  // What was typed before the last fill, until the player does anything else. It is what makes one
+  // Delete take a whole word back: rejecting a nine-letter word a letter at a time is eight presses.
+  const [filledFrom, setFilledFrom] = useState<null | string>(null)
+  const [wordsOpen, setWordsOpen] = useState(false)
   // `detail` is the half of an announcement that is never drawn -- see FloorBar's prop. Only the
   // marking of a committed guess ever fills it; every other message on this bench is one short
   // sentence that belongs on screen.
@@ -610,6 +623,13 @@ export const PhrazleBoard = ({
   // after the render that drew the letter rather than before it. It is 0 at mount, and the mount
   // scroll is the same effect running for the first time.
   const [scrollNonce, setScrollNonce] = useState(0)
+  // The word help's wrapper and the Guess key, for the focus effect below.
+  const helpRef = useRef<HTMLDivElement>(null)
+  const guessKeyRef = useRef<HTMLButtonElement>(null)
+  // Where focus owes a move once the next render lands. `help` is the first control in the help;
+  // `kept` is the same, but only if this render removed the control that had it. With no help left to
+  // hold focus, both mean the Guess key.
+  const focusOwed = useRef<'help' | 'kept' | null>(null)
   // The guess count the last commit effect saw, so that effect can tell a GROWN count (a guess was
   // accepted) from a shrunk one (Again) and from the mount, none of which but the first may scroll.
   const seenGuesses = useRef(guesses.length)
@@ -744,6 +764,20 @@ export const PhrazleBoard = ({
     if (grew) (lookUpRef.current ?? lastMarkedRef.current)?.scrollIntoView({ block: 'nearest' })
   }, [guesses.length])
 
+  // THE WORD HELP'S FOCUS, and it runs after every render because any of them may have removed the
+  // control that held it: the list button is replaced by its words, a fill removes both, and a letter
+  // or a Delete can take away the very word a player is standing on. Focus left on a removed element
+  // falls to <body>, and the next Tab starts over at the top of the page.
+  //
+  // THE GUESS KEY, NOT DELETE, AFTER A FILL. Enter on Delete would undo the word just chosen.
+  useEffect(() => {
+    const owed = focusOwed.current
+    focusOwed.current = null
+    if (owed === null || (owed === 'kept' && document.activeElement !== document.body)) return
+
+    ;(helpRef.current?.querySelector('button') ?? guessKeyRef.current)?.focus({ preventScroll: true })
+  })
+
   // The detail DEFAULTS TO EMPTY rather than carrying, so a caller that says one plain sentence
   // cannot inherit the previous guess's marking and announce a transcript of a row that is no
   // longer the subject.
@@ -802,6 +836,63 @@ export const PhrazleBoard = ({
   // not from a player.
   const rejected = rejectedIn(typed)
 
+  // Which word the next letter goes in, or -1 on a full row.
+  const wordAt = (letters: string): number =>
+    lengths.findIndex((length, index) => letters.length < offsets[index] + length)
+
+  // THE HELP READS THE LETTERS AND NOTHING ELSE -- not the marks, not the hints, not the answer. It is a
+  // function of `letters` for the reason `rejectedIn` is: `press` asks about a string React has not
+  // committed yet.
+  const helpAt = (letters: string): null | WordHelp => {
+    const index = wordAt(letters)
+    if (over || index === -1) return null
+    return wordHelp({
+      dictionary: wordList,
+      familiarWords: familiarWords ?? EMPTY,
+      length: lengths[index],
+      prefix: wordsOf(letters)[index],
+      puzzleId: puzzle.id,
+    })
+  }
+  const help = helpAt(typed)
+
+  // Every change to the row goes through here, so the two things that must not outlive it cannot: a
+  // list left open by a word that no longer has one, and focus on a control the change removes.
+  const setRow = (letters: string): void => {
+    setTyped(letters)
+    if (helpAt(letters)?.kind !== 'list') setWordsOpen(false)
+    if (helpRef.current?.contains(document.activeElement) === true) focusOwed.current = 'kept'
+  }
+
+  // What the ribbon says about a full row, however its last letter got there.
+  const fullRow = (letters: string): string => {
+    const first = rejectedIn(letters).indexOf(true)
+    return first === -1 ? ROW_FULL : NOT_IN_LIST(wordsOf(letters)[first])
+  }
+
+  // ONLY EVER CALLED WITH A WORD THE HELP OFFERED, so it starts with the letters already typed and is
+  // in the list. It types; it does not guess.
+  const fill = (word: string): void => {
+    const next = `${typed}${word.slice(wordsOf(typed)[wordAt(typed)].length)}`
+    setRow(next)
+    setWordsOpen(false)
+    setFilledFrom(typed)
+    if (next.length === total) say(fullRow(next), filledInDetail(word))
+    else say(filledIn(word))
+  }
+
+  const openWords = (): void => {
+    setWordsOpen(true)
+    focusOwed.current = 'help'
+  }
+
+  // Focus returns to the list button only when the strip had it. Escape from the pad or the page
+  // leaves focus where the player put it.
+  const closeWords = (): void => {
+    if (helpRef.current?.contains(document.activeElement) === true) focusOwed.current = 'help'
+    setWordsOpen(false)
+  }
+
   // The state a letter key reports, and the only per-keystroke feedback a screen reader gets.
   // Nothing is drawn under the letter -- there is no per-key annotation to draw, unlike the cipher
   // bench's `= V` -- so the pad stays one row of type at 320 and the position lives in the name.
@@ -813,7 +904,7 @@ export const PhrazleBoard = ({
     if (!drawable) return ''
     if (over) return 'this board is finished'
     if (typed.length >= total) return 'every tile is full'
-    const word = lengths.findIndex((length, index) => typed.length < offsets[index] + length)
+    const word = wordAt(typed)
     return `fills word ${word + 1} letter ${typed.length - offsets[word] + 1}`
   }
 
@@ -832,7 +923,8 @@ export const PhrazleBoard = ({
     if (typed.length >= total) return
 
     const next = `${typed}${letter}`
-    setTyped(next)
+    setRow(next)
+    setFilledFrom(null)
 
     // THE FIRST LETTER AFTER A MARKED GUESS, and only that one, brings the composing row into view.
     // Below the full-row return above on purpose: a key that changed nothing is not the player
@@ -866,8 +958,7 @@ export const PhrazleBoard = ({
       // ROW_FULL's `Every tile is full` drops out rather than merging: the player just filled the
       // last tile and can see it, and in a two-line band the actionable half is worth more than the
       // observable one.
-      const first = offenders.indexOf(true)
-      say(first === -1 ? ROW_FULL : NOT_IN_LIST(words[first]))
+      say(fullRow(next))
       return
     }
 
@@ -904,7 +995,9 @@ export const PhrazleBoard = ({
       say(FINISHED)
       return
     }
-    setTyped(typed.slice(0, -1))
+    // One press takes back a whole fill, and only while nothing else has happened since.
+    setRow(filledFrom ?? typed.slice(0, -1))
+    setFilledFrom(null)
     // Emptying a full row says nothing: the pad key names go back to naming a position, which is the
     // same information without an announcement.
     hush()
@@ -919,6 +1012,8 @@ export const PhrazleBoard = ({
       say(FINISHED)
       return
     }
+    setFilledFrom(null)
+    setWordsOpen(false)
     if (typed.length < total) {
       // No attempt spent, and nothing claims one was: onProgress is not called and the sign row's
       // count does not move.
@@ -978,6 +1073,8 @@ export const PhrazleBoard = ({
   const again = (): void => {
     setGuesses([])
     setTyped('')
+    setFilledFrom(null)
+    setWordsOpen(false)
     hush()
     // A fresh board has no marked row to have read, so its first letter is not a moment to scroll.
     revealPending.current = false
@@ -1050,6 +1147,24 @@ export const PhrazleBoard = ({
     // bench, so this guards a future one -- but the listener is on the WINDOW, and a listener with
     // that reach has to say what it declines to touch.
     if (target !== null && (target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName))) return
+
+    // ESCAPE IS READ OFF THE EVENT FIRST, for the reason goFigure's trail gives: HintBar marks the
+    // Escape it spends with `preventDefault`, and by the time this runs its sheet already reads shut.
+    // One Escape, one thing closed.
+    if (event.key === 'Escape') {
+      if (event.defaultPrevented || help === null || !wordsOpen || sheetIsOpen()) return
+      event.preventDefault()
+      closeWords()
+      return
+    }
+
+    // A HELD ENTER MAY NOT GUESS. Choosing a word with Enter moves focus to the Guess key, and the
+    // key's auto-repeat would press it -- spending a guess the player cannot take back on a row they
+    // have not looked at. Letting go and pressing again is a decision.
+    if (event.key === 'Enter' && event.repeat && target === guessKeyRef.current) {
+      event.preventDefault()
+      return
+    }
 
     // RULE 3, AND IT IS NOT A FOOTNOTE ON THIS BENCH. A <button> acts on Enter natively, and the
     // hint sheet's `Close` and all 28 pad keys are in reach. Without this, pressing `Close` with the
@@ -1416,7 +1531,24 @@ export const PhrazleBoard = ({
       {/* FloorBar takes no className, and CSS cannot move a box into another parent -- so the band
           class goes on a wrapper around it rather than on the bar itself. */}
       <div className="lull-instrument">
-        <FloorBar detail={message.detail} message={announced} resting={restingLine()}>
+        <FloorBar
+          action={
+            help === null ? undefined : (
+              <WordHelpBar
+                help={help}
+                isOpen={wordsOpen}
+                onChoose={fill}
+                onClose={closeWords}
+                onOpen={openWords}
+                prefix={wordsOf(typed)[wordAt(typed)]}
+                ref={helpRef}
+              />
+            )
+          }
+          detail={message.detail}
+          message={announced}
+          resting={restingLine()}
+        >
           {/* THE SHARED PAD. Full bleed, no horizontal padding, three QWERTY rows in the same 179px
               the four alphabetical ones spent -- keypad/layout.ts holds that arithmetic and the
               reason the letters are in this order. Nothing about the instrument is decided here.
@@ -1474,6 +1606,7 @@ export const PhrazleBoard = ({
                 label: over ? 'Again' : 'Guess',
                 name: over ? 'Play again' : undefined,
                 onClick: over ? again : commit,
+                ref: guessKeyRef,
                 tone: TONE_UTILITY,
               },
             ]}

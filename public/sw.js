@@ -21,7 +21,7 @@ var CACHE_NAME = 'lull-' + CACHE_VERSION
 // everything that is not the current build's cache, which would take it with every release. Putting
 // the dictionary inside CACHE_NAME instead is worse, not simpler: that cache is dropped wholesale on
 // each version bump, so every installed device would re-download the word list on deploy day --
-// ~123KB on the wire, 366KB decoded -- against a route throttled at 2 requests per second across ALL
+// ~360KB on the wire, 1.3MB decoded -- against a route throttled at 2 requests per second across ALL
 // CALLERS: the synchronized stampede on a schedule.
 //
 // This worker never DELETES a stale dictionary version either, and that is deliberate rather than a

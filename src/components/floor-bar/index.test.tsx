@@ -122,4 +122,27 @@ describe('FloorBar', () => {
       expect(screen.getByText('Tap a square first, then a letter.').closest('[aria-hidden="true"]')).toBeNull()
     })
   })
+
+  describe('an action', () => {
+    const renderAction = (message: string): ReturnType<typeof render> =>
+      render(
+        <FloorBar action={<button type="button">Help</button>} message={message}>
+          <button type="button">A</button>
+        </FloorBar>,
+      )
+
+    it('is offered while there is nothing to say, outside the live region', () => {
+      renderAction('')
+
+      expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+
+    it('gives way to a message', () => {
+      renderAction('Every tile is full.')
+
+      expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('Every tile is full.')
+    })
+  })
 })
