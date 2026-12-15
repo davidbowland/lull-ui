@@ -2693,6 +2693,22 @@ describe('PhrazleBoard', () => {
       expect(boardRibbon(container)).toHaveTextContent(CLOSE_TO_TYPE)
     })
 
+    // One Escape shuts the hints. The second finds the list covered by the message, and must leave it
+    // open to come back.
+    it('brings the open word list back on the next letter after a message, whatever Escape did', async () => {
+      const { user } = renderWithHints('2026-08-18:phrazle:sheet-words-return')
+      await user.keyboard('T')
+      await user.click(screen.getByRole('button', { name: /^Show \d+ words? starting with T$/ }))
+      await openTheSheet(user)
+      await user.keyboard('O')
+
+      await user.keyboard('{Escape}{Escape}')
+      expect(screen.queryByRole('group', { name: /^Words starting with/ })).not.toBeInTheDocument()
+
+      await user.keyboard('O')
+      expect(screen.getByRole('group', { name: 'Words starting with TO' })).toBeInTheDocument()
+    })
+
     it('refuses a Backspace pressed while the sheet is open', async () => {
       const { container, user } = renderWithHints('2026-08-18:phrazle:sheet-backspace')
       await type(user, 'TOE')

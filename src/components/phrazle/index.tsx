@@ -1154,9 +1154,11 @@ export const PhrazleBoard = ({
 
     // ESCAPE IS READ OFF THE EVENT FIRST, for the reason goFigure's trail gives: HintBar marks the
     // Escape it spends with `preventDefault`, and by the time this runs its sheet already reads shut.
-    // One Escape, one thing closed.
+    // One Escape, one thing closed. And only a thing on screen: a message covers the list without
+    // closing it, and the list is due back on the next letter.
     if (event.key === 'Escape') {
-      if (event.defaultPrevented || help === null || !wordsOpen || sheetIsOpen()) return
+      const isListShown = help !== null && wordsOpen && message.text === ''
+      if (event.defaultPrevented || !isListShown || sheetIsOpen()) return
       event.preventDefault()
       closeWords()
       return
