@@ -40,6 +40,18 @@ const byLength = (dictionary: ReadonlySet<string>): Map<number, string[]> => {
   return built
 }
 
+// The index of the first word not less than `target`, or the length when every word is less.
+const firstFrom = (words: readonly string[], target: string): number => {
+  let low = 0
+  let high = words.length
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    if (words[middle] < target) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
 /**
  * Whether some word of exactly `length` letters in `dictionary` starts with `prefix`.
  *
@@ -48,12 +60,16 @@ const byLength = (dictionary: ReadonlySet<string>): Map<number, string[]> => {
  */
 export const startsSomeWord = (prefix: string, length: number, dictionary: ReadonlySet<string>): boolean => {
   const words = byLength(dictionary).get(length) ?? []
-  let low = 0
-  let high = words.length
-  while (low < high) {
-    const middle = (low + high) >>> 1
-    if (words[middle] < prefix) low = middle + 1
-    else high = middle
-  }
-  return low < words.length && words[low].startsWith(prefix)
+  const first = firstFrom(words, prefix)
+  return first < words.length && words[first].startsWith(prefix)
+}
+
+// Sorts after every A-Z letter, so `prefix + AFTER_LETTERS` sorts after every word the prefix starts
+// and before the next word it does not.
+const AFTER_LETTERS = '\uffff'
+
+/** Every word of exactly `length` letters in `dictionary` that starts with `prefix`, alphabetically. */
+export const wordsStarting = (prefix: string, length: number, dictionary: ReadonlySet<string>): readonly string[] => {
+  const words = byLength(dictionary).get(length) ?? []
+  return words.slice(firstFrom(words, prefix), firstFrom(words, `${prefix}${AFTER_LETTERS}`))
 }
