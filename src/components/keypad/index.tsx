@@ -15,7 +15,7 @@ import { CELL, HALF, PAD, ROW, ROWS, WIDE } from './layout'
 // nodes their own boards build and pass in, because the two pads share a rectangle and share almost
 // nothing else about what a key means.
 //
-// IT IS NOT A BOARD PROP AND NEVER BECOMES ONE. PuzzleComponentProps is six things and this is not
+// IT IS NOT A BOARD PROP AND NEVER BECOMES ONE. PuzzleComponentProps is seven things and this is not
 // among them: a board imports the pad the same way it imports FloorBar, which is a component in the
 // app rather than a capability handed to it. Nothing here routes, stores, or fetches.
 

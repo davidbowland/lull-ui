@@ -161,7 +161,7 @@ const finishSlots = (finish: TrailFinish | null, bank: number[], left: number): 
   })
 }
 
-// BACKTRACK'S PANEL. It takes data and callbacks and nothing else, the same line the six props draw
+// BACKTRACK'S PANEL. It takes data and callbacks and nothing else, the same line the seven props draw
 // for the board: no storage, no router, no network, and no decision. It does not know whether the
 // trail is open -- the board toggles `hidden` on the box around it -- and it does not compute a
 // step; every number it prints arrived in `steps`, which only `stepOf` built.

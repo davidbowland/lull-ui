@@ -199,20 +199,19 @@ const PuzzleView = ({ entry, puzzle }: PuzzleViewProps): React.ReactNode => {
   // in the bag.
   const [wasSolved] = useState(() => wasSolvedBefore(puzzle.id))
 
-  // THE ONE PRODUCTION WIRING OF THE SIXTH PROP. `dictionary` is optional by design, so a frame
-  // that forgot the line below would fail nowhere and the compiler would say nothing -- which is
-  // why it is asserted behaviorally, by typing a guess on a mounted board, rather than by reading
-  // props.
+  // THE ONE PRODUCTION WIRING OF THE SIXTH AND SEVENTH PROPS. `dictionary` and `familiarWords` are
+  // optional by design, so a frame that forgot to pass either would compile and say nothing -- which
+  // is why this frame's suite asserts that a board is handed the very sets the provider holds.
   //
   // The hook is the SHELL'S. A board may never call it: the board's contract has to be readable off
   // PuzzleComponentProps, and a context is exactly the thing that is not.
-  const { words } = useDictionary()
+  const { familiar, words } = useDictionary()
 
   // The shell owns the ladder. The board's props are unchanged -- it never learns hints exist, and
   // PuzzleProgress stays an opaque per-type string HERE, whatever an adapter makes of it.
   //
   // THAT SENTENCE IS NOW HALF-TRUE IN AN INTERESTING WAY, so it is worth being exact about which
-  // half. A board still receives six props, still gets no `hints`, and still has no name for the
+  // half. A board still receives seven props, still gets no `hints`, and still has no name for the
   // thing that sold one. What it can no longer be told is that a hint left it alone: an adapter
   // writes its rung into the board's own progress string, so a cryptogram board comes back to find
   // some squares locked and does not know why. "The board never learns hints exist" is the promise;
@@ -368,7 +367,7 @@ const PuzzleView = ({ entry, puzzle }: PuzzleViewProps): React.ReactNode => {
   // whether its caller wrote a board, so a bench whose `solve` answered null would announce a fill
   // that never happened. This frame cannot say it without a live region of its own, which is another
   // child of a bench whose order is the thing index.css exists to hold. The real fix is boards
-  // that READ a reveal rather than being rebuilt under one, and that is a change to the six-prop
+  // that READ a reveal rather than being rebuilt under one, and that is a change to the seven-prop
   // contract -- worth making on its own rather than inside this one.
   const [revealNonce, setRevealNonce] = useState(0)
 
@@ -541,7 +540,7 @@ const PuzzleView = ({ entry, puzzle }: PuzzleViewProps): React.ReactNode => {
       )}
 
       {/* The board and the instrument both come out of the SAME component -- that is what keeps
-          its six-prop contract intact -- and they sit in this one box, in the order the component
+          its seven-prop contract intact -- and they sit in this one box, in the order the component
           renders them. It used to be `display: contents`, so index.css could order the shell's hint
           bar in BETWEEN the two; the bar is gone, so this is a real box (`.lull-play`), a flex column
           at least one bench tall, which is what lets the crown always scroll away. See index.css.
@@ -556,11 +555,12 @@ const PuzzleView = ({ entry, puzzle }: PuzzleViewProps): React.ReactNode => {
           instrument scrolls inside its band instead of pushing the seam. That box IS the seam, so it
           stays whole and the component owns it; index.css pins it to the bottom of the bench. */}
       <div className="lull-play">
-        {/* `words ?? undefined` because the state's absent value is null and the prop's is
-            undefined. Every other board is handed it too and reads nothing; that costs one property
-            on a render and keeps this to ONE mount site a reviewer or a grep can find. */}
+        {/* `?? undefined` on both sets because the state's absent value is null and the prop's is
+            undefined. Every other board is handed them too and reads nothing; that costs two
+            properties on a render and keeps this to ONE mount site a reviewer or a grep can find. */}
         <Component
           dictionary={words ?? undefined}
+          familiarWords={familiar ?? undefined}
           key={revealNonce}
           onProgress={onProgress}
           onReset={onReset}

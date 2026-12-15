@@ -257,7 +257,7 @@ body {
    end, and the floor pinned at the bottom.
 
    The board and the instrument both come out of the SAME puzzle component — which is what keeps
-   its six-prop contract intact — and they now sit in one wrapper in DOM order, with nothing of the
+   its seven-prop contract intact — and they now sit in one wrapper in DOM order, with nothing of the
    shell's between them: the hint bar that used to be ordered in there is gone, and its control
    rides the sign row from the dock above. So `.lull-play` is a real box rather than a
    `display: contents` one, and neither the board nor the instrument carries an `order` any more.
@@ -347,7 +347,7 @@ body {
    rebuilds the board on every answer reveal (the board's `key`): a control inside it would be
    destroyed on the very press that reveals, dropping focus to <body> (WCAG 2.4.3), shutting the
    sheet that is showing the answer, and rebuilding the bar's live region in front of the reader.
-   Out here it is outside that subtree, and the six-prop contract stays six props.
+   Out here it is outside that subtree, and the seven-prop contract stays seven props.
 
    The HintBar root inside is in flow and NOT positioned (`variant="sign"` in hint-bar), which is
    what makes this box — not the 116px control — the containing block of the absolutely positioned

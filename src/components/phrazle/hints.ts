@@ -24,7 +24,7 @@ import { seededRandom } from '@utils/seeded-random'
 // NOTHING WAS HANDED TO THE BOARD TO MAKE THAT POSSIBLE, which is the part worth checking before
 // reading it as a widened contract. The rungs are already in the board's own progress string, put
 // there by `merge` below; the board decodes them off the live prop exactly as the other two do, and
-// its six props are what they were.
+// its seven props are what they were.
 
 // The ladder's ceiling, and a bound on a loop that feeds itself. `choosePhrazleRung` already refuses
 // a fourth rung -- `RUNG_COUNT` is 3 in the rule -- so this is belt and braces on a `while` whose

@@ -545,10 +545,18 @@ export interface PuzzleComponentProps<T = unknown> {
   // A BOARD MAY NEVER CALL useDictionary(). The rule is not "no hooks in a board"; it is that the
   // contract is readable off this interface, and a hook is exactly the thing that is not.
   dictionary?: ReadonlySet<string>
+  // THE SAME KIND OF FACT, AND NO CALLABLE EITHER: the words in `dictionary` that a player is likely
+  // to know. Which words those are is the backend's decision, shipped as a mark in the word list, so
+  // a board may offer one without ever judging a word itself. It names no source, no version and no
+  // threshold, and nothing on it can ask for more.
+  //
+  // A SUBSET of `dictionary`, never a second word list: a guess is checked against `dictionary`
+  // alone. Optional on the same terms, and a board handed nothing has no familiar word to offer.
+  familiarWords?: ReadonlySet<string>
   onProgress: (progress: PuzzleProgress) => void
   // "The player started this puzzle over." A LIFECYCLE signal, not game state: it carries no hint
   // knowledge in either direction — the board does not learn that a ladder exists and the shell
-  // does not learn what the board holds — so the display-only rule still holds with six props.
+  // does not learn what the board holds — so the display-only rule still holds with seven props.
   //
   // Empty progress cannot be this signal, which is the tempting zero-prop alternative. FOUR boards
   // write '' for reasons that are not a reset: cryptogram's encode({}) in mapping.ts when the last

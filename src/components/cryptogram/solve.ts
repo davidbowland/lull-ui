@@ -13,7 +13,7 @@ import { Puzzle, PuzzleProgress } from '@types'
  * decides nothing about the game and reads no player state at all.
  *
  * IT IS THE SHELL'S QUESTION, THE SAME STANDING `hints` AND `needsDictionary` HAVE. The board is not
- * told the answer exists, is handed no new prop, and keeps its six. What it gets is a progress string
+ * told the answer exists, is handed no new prop, and keeps its seven. What it gets is a progress string
  * through the door it already restores from -- see PuzzleFrame's reveal, which writes this and then
  * rebuilds the board so it reads it.
  *
