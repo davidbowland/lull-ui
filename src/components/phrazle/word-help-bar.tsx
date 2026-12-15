@@ -30,6 +30,13 @@ const CLOSE =
   'lull-words-close shrink-0 cursor-pointer border-l border-[var(--lull-floor-rule)] px-[14px] text-[13.5px] ' +
   'font-semibold text-[var(--lull-floor-accent)] active:bg-[var(--lull-floor-ink)] active:text-[var(--lull-floor)]'
 
+// A browser leaves a focused word where it is when any part of it shows, so a keyboard player could
+// stand on a word that Close half covers. KEYBOARD FOCUS ONLY: a press focuses too, and a strip that
+// moved between the press and the release would lose the click.
+const showWhole = ({ target }: React.FocusEvent<HTMLDivElement>): void => {
+  if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 export interface WordHelpBarProps {
   help: WordHelp
   isOpen: boolean
@@ -84,7 +91,7 @@ export const WordHelpBar = ({
       ref={ref}
       role="group"
     >
-      <div className="lull-words">
+      <div className="lull-words" onFocus={showWhole}>
         {/* Keyed by the word, so a word that survives the next letter keeps its element and its focus. */}
         {help.words.map((word) => (
           <button className={WORD} key={word} onClick={() => onChoose(word)} type="button">

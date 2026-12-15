@@ -856,7 +856,7 @@ export const PhrazleBoard = ({
   }
   const help = helpAt(typed)
 
-  // Every change to the row goes through here, so the two things that must not outlive it cannot: a
+  // Every letter typed, filled or deleted goes through here, so the two things that must not outlive it cannot: a
   // list left open by a word that no longer has one, and focus on a control the change removes.
   const setRow = (letters: string): void => {
     setTyped(letters)
@@ -877,6 +877,8 @@ export const PhrazleBoard = ({
     setRow(next)
     setWordsOpen(false)
     setFilledFrom(typed)
+    // Said outright rather than left to setRow, because Safari does not focus a button that is tapped.
+    focusOwed.current = 'help'
     if (next.length === total) say(fullRow(next), filledInDetail(word))
     else say(filledIn(word))
   }
@@ -886,10 +888,11 @@ export const PhrazleBoard = ({
     focusOwed.current = 'help'
   }
 
-  // Focus returns to the list button only when the strip had it. Escape from the pad or the page
-  // leaves focus where the player put it.
+  // Focus returns to the list button when the strip had it, or when nothing did, which is where Safari
+  // leaves it after a tap on Close. Escape pressed on any other control leaves focus there.
   const closeWords = (): void => {
-    if (helpRef.current?.contains(document.activeElement) === true) focusOwed.current = 'help'
+    const { activeElement, body } = document
+    if (activeElement === body || helpRef.current?.contains(activeElement) === true) focusOwed.current = 'help'
     setWordsOpen(false)
   }
 
@@ -1158,10 +1161,12 @@ export const PhrazleBoard = ({
       return
     }
 
-    // A HELD ENTER MAY NOT GUESS. Choosing a word with Enter moves focus to the Guess key, and the
-    // key's auto-repeat would press it -- spending a guess the player cannot take back on a row they
-    // have not looked at. Letting go and pressing again is a decision.
-    if (event.key === 'Enter' && event.repeat && target === guessKeyRef.current) {
+    // A HELD ENTER PRESSES ONE BUTTON. The word help moves focus under the finger: from the list button
+    // to the first word, and from a word to the Guess key. The key's auto-repeat would press each in
+    // turn, choosing a word nobody picked and spending a guess the player cannot take back. Letting go
+    // and pressing again is a decision.
+    const movesFocus = target === guessKeyRef.current || helpRef.current?.contains(target) === true
+    if (event.key === 'Enter' && event.repeat && movesFocus) {
       event.preventDefault()
       return
     }

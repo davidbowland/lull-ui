@@ -678,6 +678,7 @@ body {
   overscroll-behavior-x: contain;
   padding-left: var(--lull-s3);
   padding-right: var(--lull-s3);
+  scroll-padding-inline: var(--lull-s3);
   scrollbar-width: none;
 }
 

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 
@@ -2677,6 +2677,22 @@ describe('PhrazleBoard', () => {
       expect(boardRibbon(container)).toHaveProperty('textContent', `${CLOSE_TO_TYPE}${REPEAT_MARK}`)
     })
 
+    // The word list is not a sheet: it covers none of the board, so it must not stop the keys the way
+    // the hints do, with the real bar beside it for the guard to find.
+    it('takes a letter with the word list open and refuses it once the hints open too', async () => {
+      const { container, user } = renderWithHints('2026-08-18:phrazle:sheet-words')
+      await user.keyboard('T')
+      await user.click(screen.getByRole('button', { name: /^Show \d+ words? starting with T$/ }))
+
+      await user.keyboard('O')
+      expect(composing()).toHaveAccessibleName('Your guess, TO')
+
+      await openTheSheet(user)
+      await user.keyboard('E')
+      expect(composing()).toHaveAccessibleName('Your guess, TO')
+      expect(boardRibbon(container)).toHaveTextContent(CLOSE_TO_TYPE)
+    })
+
     it('refuses a Backspace pressed while the sheet is open', async () => {
       const { container, user } = renderWithHints('2026-08-18:phrazle:sheet-backspace')
       await type(user, 'TOE')
@@ -3066,6 +3082,27 @@ describe('PhrazleBoard', () => {
         expect(guessKey()).toHaveFocus()
       })
 
+      it('opens, and chooses nothing, when Enter is held on the button', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BEA')
+        act(() => listButton().focus())
+
+        await user.keyboard('{Enter>4/}')
+
+        expect(strip()).toBeInTheDocument()
+        expect(composing()).toHaveAccessibleName('Your guess, BEA')
+      })
+
+      it('closes, and stays closed, when Enter is held on Close', async () => {
+        const user = await openOnBea()
+        act(() => screen.getByRole('button', { name: 'Close words' }).focus())
+
+        await user.keyboard('{Enter>4/}')
+
+        expect(queryStrip()).not.toBeInTheDocument()
+        expect(composing()).toHaveAccessibleName('Your guess, BEA')
+      })
+
       it('closes on Close, keeps the letters and returns focus to the button', async () => {
         const user = await openOnBea()
 
@@ -3142,6 +3179,17 @@ describe('PhrazleBoard', () => {
         expect(listButton()).toBeInTheDocument()
       })
 
+      // jsdom lays nothing out, so the call is the only place "the focused word is whole" can be seen.
+      it('scrolls to the word a Tab reaches', async () => {
+        const user = await openOnBea()
+
+        await user.tab()
+
+        const bean = screen.getByRole('button', { name: 'BEAN' })
+        expect(bean).toHaveFocus()
+        expect(scrollIntoView.mock.contexts.at(-1)).toBe(bean)
+      })
+
       it('moves focus to a word still listed when a typed letter removes the one that had it', async () => {
         const user = await openOnBea()
         await user.keyboard('{Backspace}')
@@ -3192,6 +3240,30 @@ describe('PhrazleBoard', () => {
         await user.keyboard('{Backspace}')
 
         expect(guessKey()).toHaveFocus()
+      })
+    })
+
+    // Safari does not focus a button that is tapped. fireEvent.click dispatches the click alone, so it
+    // leaves focus where Safari does: on the page.
+    describe('when a tap does not move focus', () => {
+      it('puts focus on Guess after a fill', async () => {
+        const { user } = renderBoard(strangely, null, LONG_WORDS, FAMILIAR)
+        await user.keyboard('s')
+
+        fireEvent.click(giveButton())
+
+        expect(guessKey()).toHaveFocus()
+      })
+
+      it('puts focus on the list button after Close', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await user.keyboard('bea')
+        fireEvent.click(listButton())
+        act(() => screen.getByRole('button', { name: 'BEAD' }).blur())
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close words' }))
+
+        expect(listButton()).toHaveFocus()
       })
     })
 
