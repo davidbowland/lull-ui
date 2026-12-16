@@ -41,12 +41,12 @@ It is recorded here because a pin that has decayed into a comment is invisible a
 to fail.
 
 **A puzzle component gets no router, no storage, and no API client.** It receives
-`{ puzzle, progress, onProgress, onReset, onSolved, dictionary }` and nothing else. The shell owns
-routing, persistence, and the network. This is what keeps the display-only rule structural rather
-than aspirational.
+`{ puzzle, progress, onProgress, onReset, onSolved, dictionary, familiarWords }` and nothing else.
+The shell owns routing, persistence, and the network. This is what keeps the display-only rule
+structural rather than aspirational.
 
 `onReset` is a lifecycle signal, not game state — "the player started this puzzle over." **A board
-may name an event; it may never name a key, a route, or an endpoint.** That is the line six props
+may name an event; it may never name a key, a route, or an endpoint.** That is the line seven props
 has to stay on, and it is the line worth stating, because what changed with `onReset` is that a
 board can now cause a storage write it does not understand. "The board learns nothing back from it"
 is true and does not do the work: it would also permit `onSaveDraft(text)`, which hands the shell a
@@ -86,12 +86,16 @@ type rather than the value. It carries no URL, no version, no cache name, no sta
 no way to tell whether the words came off the network or out of a cache last month. It is ambient in
 exactly the way the theme is ambient.
 
+`familiarWords?: ReadonlySet<string>` is the third, and it is the same kind of fact: the words in
+`dictionary` that a player is likely to know. `lull-api` decides which those are and marks them in
+the word list, so a board can offer one without judging a word itself. It has no callable either.
+
 What would break the line is a `refresh()`, a `status`, or an `error` reaching a board — each hands
 the board a decision that is the shell's, and the first is an API client wearing a prop's clothes.
-**It is optional and the board reads `dictionary ?? EMPTY`**, so every board that predates it
+**Both sets are optional and the board reads `dictionary ?? EMPTY`**, so every board that predates them
 compiles unchanged and a board handed nothing refuses every guess rather than throwing.
 `DictionaryProvider` stays the shell's — it owns the fetch, the cache, the retry and the timers —
-and `PuzzleFrame` reads `useDictionary()` and hands the set down at its one mount site. **A board
+and `PuzzleFrame` reads `useDictionary()` and hands both sets down at its one mount site. **A board
 may never call that hook.** The rule is not "no hooks in a board"; it is that the contract is
 readable off `PuzzleComponentProps`, and a hook is exactly the thing that is not.
 

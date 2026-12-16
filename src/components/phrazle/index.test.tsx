@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 
@@ -205,11 +205,13 @@ describe('PhrazleBoard', () => {
     puzzle: Puzzle<PhrazleData> = phrazlePuzzle,
     progress: string | null = null,
     dictionary: ReadonlySet<string> | null = phrazleDictionary,
+    familiarWords?: ReadonlySet<string>,
   ): { container: HTMLElement; unmount: () => void; user: ReturnType<typeof userEvent.setup> } => {
     const user = userEvent.setup({ delay: null })
     const { container, unmount } = render(
       <PhrazleBoard
         dictionary={dictionary ?? undefined}
+        familiarWords={familiarWords}
         onProgress={onProgress}
         onReset={onReset}
         onSolved={onSolved}
@@ -2201,10 +2203,10 @@ describe('PhrazleBoard', () => {
     // exactly, where a letterless ciphertext yields no squares and every handler becomes a no-op
     // with no crash. A key that answers nothing reads as a broken key.
     //
-    // Named by its letter alone rather than by a fourth state sentence: `the row is full` is true of
+    // Named by its letter alone rather than by a fourth state sentence: `every tile is full` is true of
     // a board with no row and says the wrong thing, and §7.4 has exactly three forms.
     //
-    // REDDENS ON: dropping `noteForKey`'s `!drawable` arm, which names the key `T, the row is full`
+    // REDDENS ON: dropping `noteForKey`'s `!drawable` arm, which names the key `T, every tile is full`
     // on a board with no row.
     it('draws the pad and answers every key with the standing line', async () => {
       const { user } = renderBoard(broken({ answer: '' }))
@@ -2333,8 +2335,8 @@ describe('PhrazleBoard', () => {
     })
 
     // A composing tile is named by its letter and an empty one is named `Empty` -- one stop each for
-    // a screen reader working the row, and never a button: 126 buttons is 126 tab stops for elements
-    // nothing can do anything with.
+    // a screen reader working the row, and never a button: a button per tile is a tab stop per tile for
+    // elements nothing can do anything with.
     //
     // REDDENS ON: `tileName` returning `shown` for an unmarked tile, which leaves the six untyped
     // tiles with no accessible name at all. The pair is the assertion -- one name that is the letter
@@ -2454,7 +2456,7 @@ describe('PhrazleBoard', () => {
     // `/^(A|BUTTON)$/` to `/^(BUTTON)$/` left all 114 tests green, because only pad keys were ever
     // focused when Enter was pressed. The shell's spine draws its breadcrumbs as <a> and they are in
     // the tab order on this bench, so without the arm a keyboard player pressing Enter on the `Lull`
-    // crumb has the navigation swallowed by preventDefault AND spends one of six permanent attempts
+    // crumb has the navigation swallowed by preventDefault AND spends a permanent guess
     // -- and this bench has no Undo by design.
     //
     // The link is rendered as a SIBLING rather than through renderBoard, for the same reason the
@@ -2581,7 +2583,7 @@ describe('PhrazleBoard', () => {
   // a hint dock -- and the sheet drops down over the grid. A keyboard player who opens a
   // hint to check a row is standing in the sheet's modal dialog -- on its Close button, or on its
   // body, which is focusable precisely so the sheet can be scrolled -- and every keystroke made
-  // there still reached the board: Enter spent one of six attempts on a row the player could not
+  // there still reached the board: Enter spent a guess on a row the player could not
   // see, and THIS BENCH HAS NO UNDO BY DESIGN.
   describe('the hint sheet lying over the board', () => {
     const CLOSE_TO_TYPE = 'Close the hints to type.'
@@ -2644,7 +2646,7 @@ describe('PhrazleBoard', () => {
     // committed the guess.
     //
     // REDDENS ON: dropping the sheet guard from onKeyDown -- onProgress is then called with
-    // {"guesses":["TOE HOLD"]} and one of six attempts is gone with no way back.
+    // {"guesses":["TOE HOLD"]} and a guess is spent with no way back.
     it('refuses an Enter pressed on the sheet and spends no guess', async () => {
       const { container, user } = renderWithHints('2026-08-18:phrazle:sheet-enter')
       await openTheSheet(user)
@@ -2673,6 +2675,34 @@ describe('PhrazleBoard', () => {
       expect(composing()).toHaveAccessibleName('Your guess,')
       // The test's first message, so the nonce is odd and the mark is due.
       expect(boardRibbon(container)).toHaveProperty('textContent', `${CLOSE_TO_TYPE}${REPEAT_MARK}`)
+    })
+
+    // The word list is not a sheet: it covers none of the board, so it must not stop the keys the way
+    // the hints do, with the real bar beside it for the guard to find.
+    it('takes a letter with the word list showing and refuses it once the hints open too', async () => {
+      const { container, user } = renderWithHints('2026-08-18:phrazle:sheet-words')
+      await user.keyboard('T')
+
+      await user.keyboard('O')
+      expect(composing()).toHaveAccessibleName('Your guess, TO')
+
+      await openTheSheet(user)
+      await user.keyboard('E')
+      expect(composing()).toHaveAccessibleName('Your guess, TO')
+      expect(boardRibbon(container)).toHaveTextContent(CLOSE_TO_TYPE)
+    })
+
+    it('brings the word list back on the next letter after the hints shut', async () => {
+      const { user } = renderWithHints('2026-08-18:phrazle:sheet-words-return')
+      await user.keyboard('T')
+      await openTheSheet(user)
+      await user.keyboard('O')
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('group', { name: /^Words starting with/ })).not.toBeInTheDocument()
+
+      await user.keyboard('O')
+      expect(screen.getByRole('group', { name: 'Words starting with TO' })).toBeInTheDocument()
     })
 
     it('refuses a Backspace pressed while the sheet is open', async () => {
@@ -2933,6 +2963,308 @@ describe('PhrazleBoard', () => {
       renderBoard(punctuated, null, words)
 
       expect(mockTileSize).toHaveBeenLastCalledWith(DEFAULT_WIDTH, [4, 4, 3], [1, 1, 1])
+    })
+  })
+
+  describe('the word help', () => {
+    const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    // BEAR COAT: one four-letter word after another, so a fill can end a word or the row.
+    const bearCoat: Puzzle<PhrazleData> = { ...phrazlePuzzle, data: { ...phrazlePuzzle.data, answer: 'BEAR COAT' } }
+    const SHORT_WORDS = new Set(['BEAD', 'BEAN', 'BEAR', 'BEAT', 'BELT', 'COAT', 'COAL', 'COLD'])
+    // Thirty nine-letter words in S, so S is over the cutoff of 25 and STR, with three, is under it.
+    const strangely: Puzzle<PhrazleData> = {
+      ...phrazlePuzzle,
+      data: { ...phrazlePuzzle.data, answer: 'STRANGELY COAT' },
+    }
+    const LONG_WORDS = new Set([
+      ...Array.from({ length: 30 }, (_unused, index) => `SA${LETTERS[index % 26]}${LETTERS[index % 7]}`.padEnd(9, 'E')),
+      'STRANGELY',
+      'STRESSFUL',
+      'STRUCTURE',
+      'COAT',
+    ])
+    const FAMILIAR = new Set(['STRESSFUL'])
+
+    const giveButton = (): HTMLElement => screen.getByRole('button', { name: 'Give me a word' })
+    const strip = (): HTMLElement => screen.getByRole('group', { name: /^Words starting with/ })
+    const queryStrip = (): HTMLElement | null => screen.queryByRole('group', { name: /^Words starting with/ })
+    const listed = (): string[] =>
+      within(strip())
+        .getAllByRole('button')
+        .map((button) => button.textContent ?? '')
+    const guessKey = (): HTMLElement => screen.getByRole('button', { name: 'Guess' })
+    const deleteKey = (): HTMLElement => screen.getByRole('button', { name: 'Delete' })
+
+    describe('the word list', () => {
+      const typeBea = async (): Promise<ReturnType<typeof userEvent.setup>> => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BEA')
+        return user
+      }
+
+      it('shows the words that fit as letters are typed, with nothing pressed', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+
+        await type(user, 'B')
+        expect(screen.getByRole('group', { name: 'Words starting with B' })).toBeInTheDocument()
+        expect(listed()).toStrictEqual(['BEAD', 'BEAN', 'BEAR', 'BEAT', 'BELT'])
+
+        await type(user, 'EL')
+        expect(screen.getByRole('group', { name: 'Words starting with BEL' })).toBeInTheDocument()
+        expect(listed()).toStrictEqual(['BELT'])
+      })
+
+      it('is absent before a letter, after a whole word and on a dead start', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        expect(queryStrip()).not.toBeInTheDocument()
+
+        await type(user, 'BEAR')
+        expect(queryStrip()).not.toBeInTheDocument()
+
+        await type(user, 'X')
+        expect(queryStrip()).not.toBeInTheDocument()
+        expect(ribbon()).toHaveTextContent('The word list has no 4-letter word starting with X.')
+      })
+
+      it('is absent on a solved board', () => {
+        renderBoard(bearCoat, '{"guesses":["BEAR COAT"]}', SHORT_WORDS)
+
+        expect(queryStrip()).not.toBeInTheDocument()
+      })
+
+      it('announces nothing and leaves focus alone when it appears or changes', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+
+        await user.keyboard('b')
+        expect(strip()).toBeInTheDocument()
+        expect(ribbon()).toBeEmptyDOMElement()
+        expect(document.body).toHaveFocus()
+
+        await user.keyboard('ea')
+        expect(ribbon()).toBeEmptyDOMElement()
+        expect(document.body).toHaveFocus()
+      })
+
+      it('gives way to a message and comes back on the next letter', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BE')
+
+        await user.click(guessKey())
+        expect(ribbon()).toHaveTextContent(FILL_FIRST)
+        expect(queryStrip()).not.toBeInTheDocument()
+
+        await type(user, 'A')
+        expect(strip()).toBeInTheDocument()
+      })
+
+      // The help is told the letters typed and the word length. Two answers, one offer.
+      it.each(['BEAR COAT', 'COLD BEAN'])('offers the same words whatever the answer is: %s', async (answer) => {
+        const puzzle = { ...phrazlePuzzle, data: { ...phrazlePuzzle.data, answer } }
+        const { user } = renderBoard(puzzle, null, SHORT_WORDS)
+
+        await type(user, 'BEA')
+
+        expect(listed()).toStrictEqual(['BEAD', 'BEAN', 'BEAR', 'BEAT'])
+      })
+
+      it('fills in the word chosen without guessing', async () => {
+        const user = await typeBea()
+
+        await user.click(screen.getByRole('button', { name: 'BEAN' }))
+
+        expect(composing()).toHaveAccessibleName('Your guess, BEAN')
+        expect(queryStrip()).not.toBeInTheDocument()
+        expect(ribbon()).toHaveTextContent('Filled in BEAN. Delete takes it back.')
+        expect(onProgress).not.toHaveBeenCalled()
+        expect(guessKey()).toHaveFocus()
+      })
+
+      it.each([
+        ['finishes the word', 'R'],
+        ['leaves no words', 'X'],
+      ])('comes back when the letter that %s is deleted', async (_label, letter) => {
+        const user = await typeBea()
+
+        await type(user, letter)
+        expect(queryStrip()).not.toBeInTheDocument()
+
+        await user.click(deleteKey())
+        expect(listed()).toStrictEqual(['BEAD', 'BEAN', 'BEAR', 'BEAT'])
+      })
+
+      it('gives way to Give me a word when a Delete takes the word back over the cutoff', async () => {
+        const { user } = renderBoard(strangely, null, LONG_WORDS, FAMILIAR)
+        await type(user, 'ST')
+        expect(listed()).toStrictEqual(['STRANGELY', 'STRESSFUL', 'STRUCTURE'])
+
+        await user.click(deleteKey())
+
+        expect(queryStrip()).not.toBeInTheDocument()
+        expect(giveButton()).toBeInTheDocument()
+      })
+
+      it('goes back to its first word on the next letter', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BE')
+        const scroller = screen.getByRole('button', { name: 'BEAD' }).parentElement as HTMLElement
+        scroller.scrollLeft = 80
+
+        await type(user, 'A')
+
+        expect(scroller).toBeInTheDocument()
+        expect(scroller.scrollLeft).toBe(0)
+      })
+
+      // jsdom lays nothing out, so the call is the only place "the focused word is whole" can be seen.
+      it('scrolls to the word a Tab reaches', async () => {
+        const user = await typeBea()
+        act(() => screen.getByRole('button', { name: 'BEAD' }).focus())
+
+        await user.tab()
+
+        const bean = screen.getByRole('button', { name: 'BEAN' })
+        expect(bean).toHaveFocus()
+        expect(scrollIntoView.mock.contexts.at(-1)).toBe(bean)
+      })
+
+      it('moves focus to a word still listed when a typed letter removes the one that had it', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BE')
+        act(() => screen.getByRole('button', { name: 'BEAD' }).focus())
+
+        await user.keyboard('L')
+
+        expect(screen.getByRole('button', { name: 'BELT' })).toHaveFocus()
+      })
+
+      it('moves focus to Guess when a typed letter removes the whole list', async () => {
+        const user = await typeBea()
+        act(() => screen.getByRole('button', { name: 'BEAD' }).focus())
+
+        await user.keyboard('X')
+
+        expect(guessKey()).toHaveFocus()
+      })
+    })
+
+    describe('Give me a word', () => {
+      it('fills in a familiar word that starts with the letters typed', async () => {
+        const { user } = renderBoard(strangely, null, LONG_WORDS, FAMILIAR)
+        await type(user, 'S')
+        expect(queryStrip()).not.toBeInTheDocument()
+
+        await user.click(giveButton())
+
+        expect(composing()).toHaveAccessibleName('Your guess, STRESSFUL')
+        expect(ribbon()).toHaveTextContent('Filled in STRESSFUL. Delete takes it back.')
+        expect(onProgress).not.toHaveBeenCalled()
+        expect(guessKey()).toHaveFocus()
+      })
+
+      it('is absent on a board handed no familiar words, which still lists', async () => {
+        const { user } = renderBoard(strangely, null, LONG_WORDS)
+        await type(user, 'S')
+        expect(screen.queryByRole('button', { name: 'Give me a word' })).not.toBeInTheDocument()
+
+        await type(user, 'TR')
+        expect(listed()).toStrictEqual(['STRANGELY', 'STRESSFUL', 'STRUCTURE'])
+      })
+
+      it('moves focus to Guess when a Backspace takes the button away', async () => {
+        const { user } = renderBoard(strangely, null, LONG_WORDS, FAMILIAR)
+        await type(user, 'S')
+        giveButton().focus()
+
+        await user.keyboard('{Backspace}')
+
+        expect(guessKey()).toHaveFocus()
+      })
+    })
+
+    // Safari does not focus a button that is tapped. fireEvent.click dispatches the click alone, so it
+    // leaves focus where Safari does: on the page.
+    describe('when a tap does not move focus', () => {
+      it('puts focus on Guess after a fill', async () => {
+        const { user } = renderBoard(strangely, null, LONG_WORDS, FAMILIAR)
+        await user.keyboard('s')
+
+        fireEvent.click(giveButton())
+
+        expect(guessKey()).toHaveFocus()
+      })
+    })
+
+    describe('after a fill', () => {
+      // From BE, so the fill adds two letters and one Delete has more than one to take back.
+      const fillBean = async (): Promise<ReturnType<typeof userEvent.setup>> => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BE')
+        await user.click(screen.getByRole('button', { name: 'BEAN' }))
+        return user
+      }
+
+      it('takes the whole word back with one Delete, then a letter at a time', async () => {
+        const user = await fillBean()
+
+        await user.click(deleteKey())
+        expect(composing()).toHaveAccessibleName('Your guess, BE')
+        expect(ribbon()).toBeEmptyDOMElement()
+
+        await user.click(deleteKey())
+        expect(composing()).toHaveAccessibleName('Your guess, B')
+      })
+
+      it('takes one letter back once another has been typed', async () => {
+        const user = await fillBean()
+        await type(user, 'CO')
+
+        await user.click(deleteKey())
+
+        expect(composing()).toHaveAccessibleName('Your guess, BEAN C')
+      })
+
+      it('takes one letter back once Guess has been pressed', async () => {
+        const user = await fillBean()
+        await user.click(guessKey())
+
+        await user.click(deleteKey())
+
+        expect(composing()).toHaveAccessibleName('Your guess, BEA')
+      })
+
+      it('says the row is full, and names the word for a screen reader', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BEARCOA')
+
+        await user.click(screen.getByRole('button', { name: 'COAT' }))
+
+        expect(ribbon()).toHaveTextContent(ROW_FULL)
+        expect(ribbon()).toHaveTextContent('Filled in COAT.')
+      })
+
+      it('names an earlier word the list refuses, as typing the last letter does', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BEAXCOA')
+
+        await user.click(screen.getByRole('button', { name: 'COAT' }))
+
+        expect(ribbon()).toHaveTextContent('BEAX isn’t in the word list. Change it and press Guess.')
+        expect(ribbon()).toHaveTextContent('Filled in COAT.')
+      })
+
+      it('guesses on a fresh Enter and not on a held one', async () => {
+        const { user } = renderBoard(bearCoat, null, SHORT_WORDS)
+        await type(user, 'BEARCOA')
+
+        act(() => screen.getByRole('button', { name: 'COAT' }).focus())
+
+        await user.keyboard('{Enter>4/}')
+        expect(composing()).toHaveAccessibleName('Your guess, BEAR COAT')
+        expect(onProgress).not.toHaveBeenCalled()
+
+        await user.keyboard('{Enter}')
+        expect(onProgress).toHaveBeenCalledWith('{"guesses":["BEAR COAT"]}')
+      })
     })
   })
 })

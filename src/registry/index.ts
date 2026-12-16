@@ -52,7 +52,7 @@ export const BENCH_ORDER: readonly Bench[] = ['cipher', 'guess', 'writing', 'til
  * has Q, and the generator cannot know whether they do.
  *
  * IT IS THE SHELL'S QUESTION, NOT THE BOARD'S -- the same standing `needsDictionary` has. A board
- * still receives its six props and still never learns that hints exist. The half of that sentence
+ * still receives its seven props and still never learns that hints exist. The half of that sentence
  * worth reading twice: a rung an adapter sells is written into the board's OWN progress string, so
  * the board does find, say, some letters locked. It reads that off its own progress and has no idea
  * why they are there. "The board never learns hints exist" was always the promise; "the board is

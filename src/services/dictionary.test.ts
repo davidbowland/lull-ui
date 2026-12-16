@@ -1,9 +1,7 @@
 import {
   backoffDelay,
   DICT_CACHE_NAME,
-  DICT_CACHE_PREFIX,
   DICTIONARY_TIMEOUT_MS,
-  DICTIONARY_VERSION,
   fetchDictionary,
   mayAttempt,
   parseDictionary,
@@ -92,8 +90,10 @@ const fakeResponse = (body: string, ok = true): { clone: () => unknown; ok: bool
   }
 }
 
-const BODY = 'HOLD\nHOT\nTOE\n'
-const WORDS = new Set(['HOLD', 'HOT', 'TOE'])
+// One marked word and two plain ones, so every test that follows a body through a fetch or a cache
+// also follows the mark.
+const BODY = 'HOLD\nSTRESSFUL*\nTOE\n'
+const DICTIONARY = { familiar: new Set(['STRESSFUL']), words: new Set(['HOLD', 'STRESSFUL', 'TOE']) }
 
 // A SENTINEL, not an empty object, and it is what makes "asks for the timeout it advertises" able to
 // fail. jsdom has no AbortSignal.timeout, so setup() installs one; while it answered `undefined`
@@ -136,23 +136,36 @@ describe('the dictionary service', () => {
     // an empty string in the set makes everyWordInDictionary true for a word that split to nothing,
     // which is the exact clause is-valid-guess.ts calls load-bearing.
     it('drops blank lines and the trailing newline', () => {
-      expect(parseDictionary('HOLD\n\nHOT\nTOE\n')).toEqual(WORDS)
+      expect(parseDictionary('HOLD\n\nSTRESSFUL*\nTOE\n')).toEqual(DICTIONARY)
     })
 
-    it('holds one entry per line', () => {
-      expect(parseDictionary(BODY).size).toEqual(3)
+    it.each<[string, string]>([
+      ['nothing but blank lines', '\n\n\n'],
+      ['a mark with no word before it', '*\n'],
+    ])('never holds the empty string, given %s', (_description, text) => {
+      expect(parseDictionary(text)).toEqual({ familiar: new Set(), words: new Set() })
     })
 
-    it('never holds the empty string', () => {
-      expect(parseDictionary('\n\n\n').size).toEqual(0)
+    // BOTH HALVES OF THE MARK. Left on the word, STRESSFUL* is an entry no player can type, so the
+    // board would refuse STRESSFUL; dropped without being reported, no word is ever familiar.
+    it('strips the mark from a familiar word and reports the word as familiar', () => {
+      const { familiar, words } = parseDictionary('HOLD\nSTRESSFUL*\n')
+
+      expect([...words]).toEqual(['HOLD', 'STRESSFUL'])
+      expect([...familiar]).toEqual(['STRESSFUL'])
+    })
+
+    it('finds no familiar words in a list that marks none', () => {
+      expect(parseDictionary('HOLD\nHOT\n')).toEqual({ familiar: new Set(), words: new Set(['HOLD', 'HOT']) })
     })
 
     // The trim, which the blank-line filter does not stand in for. Split on '\n' alone leaves a
-    // carriage return welded to the end of every word of a CRLF-served file, and a set of 51,852
-    // words that all end in \r matches nothing a player can type -- the same outcome as no
-    // dictionary at all, reached silently and with the download already paid for.
+    // carriage return welded to the end of every word of a CRLF-served file, and a set of about
+    // 140,000 words that all end in \r matches nothing a player can type -- the same outcome as no
+    // dictionary at all, reached silently and with the download already paid for. It also has to run
+    // before the mark is looked for, or STRESSFUL*\r does not end in one.
     it('survives a word list served with Windows line endings', () => {
-      expect(parseDictionary('HOLD\r\nHOT\r\nTOE\r\n')).toEqual(WORDS)
+      expect(parseDictionary('HOLD\r\nSTRESSFUL*\r\nTOE\r\n')).toEqual(DICTIONARY)
     })
   })
 
@@ -267,9 +280,9 @@ describe('the dictionary service', () => {
         () => 0,
       )
 
-      const words = await readCachedDictionary()
+      const dictionary = await readCachedDictionary()
 
-      expect(words).toEqual(WORDS)
+      expect(dictionary).toEqual(DICTIONARY)
       expect(fetchSpy).toHaveBeenCalledTimes(1)
     })
 
@@ -303,16 +316,16 @@ describe('the dictionary service', () => {
       const { fetchSpy } = setup()
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 0,
         () => 0,
       )
 
-      expect(words).toEqual(WORDS)
+      expect(dictionary).toEqual(DICTIONARY)
     })
 
     // THE ONE FAILURE A 200 CAN CARRY, and the only service state a caller cannot see: null and a
-    // set separate "no dictionary, say so" from "ready", and an empty set reads as ready. Stored, it
+    // dictionary separate "no dictionary, say so" from "ready", and an empty set reads as ready. Stored, it
     // is permanent -- the URL is version-keyed and immutable, the cleared schedule means nothing
     // tries again, and the worker's activate sweep now protects this cache across deploys. The board
     // would be enabled by a set that rejects every word a player types.
@@ -327,17 +340,19 @@ describe('the dictionary service', () => {
       writeDictRetry({ attempt: 2, nextAt: 5_000 })
       fetchSpy.mockResolvedValueOnce(fakeResponse(body))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 0,
         () => 0,
       )
 
-      expect(words).toBeNull()
+      expect(dictionary).toBeNull()
       expect(await cacheStorage.keys()).not.toContain(DICT_CACHE_NAME)
       expect(readDictRetry()).toEqual({ attempt: 3, nextAt: 0 })
     })
 
-    it('stores them under the version-named cache', async () => {
+    // The version in the request and the version in the cache name are the same one, asserted as the
+    // literals a server and a device actually see.
+    it('asks for v2 and stores it under a cache named for v2', async () => {
       const { caches: cacheStorage, fetchSpy } = setup()
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
@@ -346,8 +361,8 @@ describe('the dictionary service', () => {
         () => 0,
       )
 
-      expect(await cacheStorage.keys()).toContain(DICT_CACHE_NAME)
-      expect(DICT_CACHE_NAME).toEqual(`${DICT_CACHE_PREFIX}${DICTIONARY_VERSION}`)
+      expect(fetchSpy).toHaveBeenCalledWith(expect.stringMatching(/\/dictionary\/v2$/), expect.anything())
+      expect(await cacheStorage.keys()).toEqual(['lull-dict-v2'])
     })
 
     // THE 35-SECOND TIMEOUT, asked for rather than argued about. A bare fetch has none and the axios
@@ -379,9 +394,9 @@ describe('the dictionary service', () => {
     // THE WHOLE VERSION-MIGRATION STORY. The service is the only code that knows which version is
     // current, which is exactly why sw.js deliberately deletes none of them: a v2 deploy downloads
     // once and drops v1 on the same pass.
-    it('drops the caches of every other version', async () => {
+    it('drops the v1 cache once v2 is stored', async () => {
       const { caches: cacheStorage, fetchSpy } = setup()
-      await cacheStorage.open(`${DICT_CACHE_PREFIX}v0`)
+      await cacheStorage.open('lull-dict-v1')
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
       await fetchDictionary(
@@ -389,8 +404,7 @@ describe('the dictionary service', () => {
         () => 0,
       )
 
-      expect(await cacheStorage.keys()).toContain(DICT_CACHE_NAME)
-      expect(await cacheStorage.keys()).not.toContain(`${DICT_CACHE_PREFIX}v0`)
+      expect(await cacheStorage.keys()).toEqual(['lull-dict-v2'])
     })
 
     it('leaves a cache that is not a dictionary alone', async () => {
@@ -425,13 +439,13 @@ describe('the dictionary service', () => {
       const { caches: cacheStorage, fetchSpy } = setup()
       fetchSpy.mockResolvedValueOnce(fakeResponse('', false))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 1_000,
         () => 0.5,
       )
 
       expect(readDictRetry()).toEqual({ attempt: 1, nextAt: 1500 })
-      expect(words).toBeNull()
+      expect(dictionary).toBeNull()
       expect(await cacheStorage.keys()).not.toContain(DICT_CACHE_NAME)
     })
 
@@ -441,26 +455,26 @@ describe('the dictionary service', () => {
       const { fetchSpy } = setup()
       fetchSpy.mockRejectedValueOnce(new Error('offline'))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 1_000,
         () => 0.5,
       )
 
       expect(readDictRetry()).toEqual({ attempt: 1, nextAt: 1500 })
-      expect(words).toBeNull()
+      expect(dictionary).toBeNull()
     })
 
     it('takes the same branch when the timeout fires', async () => {
       const { fetchSpy } = setup()
       fetchSpy.mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'AbortError' }))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 1_000,
         () => 0.5,
       )
 
       expect(readDictRetry()).toEqual({ attempt: 1, nextAt: 1500 })
-      expect(words).toBeNull()
+      expect(dictionary).toBeNull()
     })
 
     it('counts up across misses', async () => {
@@ -488,12 +502,12 @@ describe('the dictionary service', () => {
       delete (globalThis as { caches?: unknown }).caches
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 0,
         () => 0,
       )
 
-      expect(words).toEqual(WORDS)
+      expect(dictionary).toEqual(DICTIONARY)
       expect(console.error).not.toHaveBeenCalled()
     })
 
@@ -504,12 +518,12 @@ describe('the dictionary service', () => {
       jest.spyOn(cacheStorage, 'open').mockRejectedValue(new Error('quota'))
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 0,
         () => 0,
       )
 
-      expect(words).toEqual(WORDS)
+      expect(dictionary).toEqual(DICTIONARY)
     })
 
     // The prune runs AFTER the put and its own failure must not cost the caller the words either.
@@ -517,16 +531,16 @@ describe('the dictionary service', () => {
     // of the same try rather than a restatement of it.
     it('returns the words when the sibling prune throws', async () => {
       const { caches: cacheStorage, fetchSpy } = setup()
-      await cacheStorage.open(`${DICT_CACHE_PREFIX}v0`)
+      await cacheStorage.open('lull-dict-v1')
       jest.spyOn(cacheStorage, 'delete').mockRejectedValue(new Error('busy'))
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
-      const words = await fetchDictionary(
+      const dictionary = await fetchDictionary(
         () => 0,
         () => 0,
       )
 
-      expect(words).toEqual(WORDS)
+      expect(dictionary).toEqual(DICTIONARY)
     })
   })
 
@@ -566,10 +580,10 @@ describe('the dictionary service', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.5)
       fetchSpy.mockRejectedValueOnce(new Error('offline'))
 
-      const words = await fetchDictionary()
+      const dictionary = await fetchDictionary()
 
       expect(readDictRetry()).toEqual({ attempt: 1, nextAt: 1500 })
-      expect(words).toBeNull()
+      expect(dictionary).toBeNull()
     })
   })
 })

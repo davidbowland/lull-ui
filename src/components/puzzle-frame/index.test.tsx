@@ -40,11 +40,15 @@ jest.mock('@services/lull')
 
 // Only entryFor, and only its Component. Every other export stays real, so the benches and
 // labels asserted below are the ones the product ships -- but the board itself is a recorder,
-// because the six-prop contract is a claim about what the frame HANDS a board and asserting
+// because the seven-prop contract is a claim about what the frame HANDS a board and asserting
 // it through a real board's rendered output would test the board instead. It also keeps this
 // suite from breaking every time a bench is rebuilt: the frame's job is the chrome around a
 // board, not the board.
 jest.mock('@registry', () => ({ ...jest.requireActual('@registry'), entryFor: jest.fn() }))
+
+// The words a provider would have found marked. A subset of phrazleDictionary, as it is in a real
+// list, and a different set from it, so handing a board the wrong one of the two fails.
+const familiarWords: ReadonlySet<string> = new Set(['HAND', 'HOLD'])
 
 describe('PuzzleFrame', () => {
   const mockEntryFor = entryFor as jest.Mock
@@ -200,13 +204,13 @@ describe('PuzzleFrame', () => {
 
     // The contract, asserted rather than assumed. A board that could reach routing, storage, or
     // the network would make "this app displays, the backend decides" a convention instead of a
-    // structure, so the KEY SET is the assertion: a seventh prop fails this test.
+    // structure, so the KEY SET is the assertion: an eighth prop fails this test.
     //
-    // `dictionary` is the sixth and it is a FACT rather than a CAPABILITY -- a frozen set of strings
-    // and no callable, carrying no URL, no version, no status and no way to ask for more. Every
-    // board is handed it, including the four that read nothing off it, because that keeps the wiring
+    // `dictionary` and `familiarWords` are FACTS rather than CAPABILITIES -- sets of strings and no
+    // callable, carrying no URL, no version, no status and no way to ask for more. Every board is
+    // handed both, including the five that read nothing off them, because that keeps the wiring
     // to ONE mount site a grep can find.
-    it('hands the board six props and nothing else', async () => {
+    it('hands the board seven props and nothing else', async () => {
       setup()
       writePack(packDate, pack)
 
@@ -215,6 +219,7 @@ describe('PuzzleFrame', () => {
 
       expect(Object.keys(lastProps()).toSorted()).toEqual([
         'dictionary',
+        'familiarWords',
         'onProgress',
         'onReset',
         'onSolved',
@@ -674,7 +679,7 @@ describe('PuzzleFrame', () => {
         setupPack(phrazlePack)
 
         const { container } = render(
-          <DictionaryContext.Provider value={{ status: 'ready', words: phrazleDictionary }}>
+          <DictionaryContext.Provider value={{ familiar: familiarWords, status: 'ready', words: phrazleDictionary }}>
             <PuzzleFrame locale="en-US" now={noonOnPackDate} puzzleId={phrazlePuzzleId} />
           </DictionaryContext.Provider>,
         )
@@ -808,7 +813,7 @@ describe('PuzzleFrame', () => {
       // would then be announcing a fill that never happened. The frame cannot say it either without
       // growing a live region of its own, which is a seventh band on a screen whose band order is the
       // thing `index.css` exists to hold. Closing it properly means the boards reading a reveal
-      // rather than being rebuilt under one, which is a change to the six-prop contract and belongs
+      // rather than being rebuilt under one, which is a change to the seven-prop contract and belongs
       // on its own rather than inside this one.
       it('leaves the board’s own live region rebuilt, which is the cost of the remount', async () => {
         const user = userEvent.setup({ delay: null })
@@ -1308,7 +1313,7 @@ describe('PuzzleFrame', () => {
 
     // The board's side of the seam, and the whole reason the adapter hangs off the REGISTRY rather
     // than off the board. The shell asks the registry its own question -- the same standing
-    // `needsDictionary` has -- so the board is handed its six props and learns nothing.
+    // `needsDictionary` has -- so the board is handed its seven props and learns nothing.
     it('still tells the board nothing about hints', async () => {
       setupPack(cryptogramPack)
       stubbedAdapter = stubAdapter(THREE_RUNGS)
@@ -1318,6 +1323,7 @@ describe('PuzzleFrame', () => {
 
       expect(Object.keys(lastProps()).toSorted()).toEqual([
         'dictionary',
+        'familiarWords',
         'onProgress',
         'onReset',
         'onSolved',
@@ -1397,7 +1403,7 @@ describe('PuzzleFrame', () => {
     // is asserted in its own describe further down.
     const renderReady = (id: string): ReturnType<typeof render> =>
       render(
-        <DictionaryContext.Provider value={{ status: 'ready', words: phrazleDictionary }}>
+        <DictionaryContext.Provider value={{ familiar: familiarWords, status: 'ready', words: phrazleDictionary }}>
           <PuzzleFrame locale="en-US" now={noonOnPackDate} puzzleId={id} />
         </DictionaryContext.Provider>,
       )
@@ -1739,7 +1745,7 @@ describe('PuzzleFrame', () => {
     it('refuses a Phrazle deep link until the word list is here', async () => {
       setupPack(phrazlePack)
 
-      renderGated({ status: 'absent', words: null })
+      renderGated({ familiar: null, status: 'absent', words: null })
 
       expect(await screen.findByRole('heading', { name: 'Phrazle needs a one-time download' })).toBeInTheDocument()
       expect(
@@ -1754,7 +1760,7 @@ describe('PuzzleFrame', () => {
     it('names the puzzle on the spine, because it knows which one it is', async () => {
       setupPack(phrazlePack)
 
-      renderGated({ status: 'absent', words: null })
+      renderGated({ familiar: null, status: 'absent', words: null })
       const trail = await breadcrumb()
 
       expect(within(trail).getByText('Phrazle')).toHaveAttribute('aria-current', 'page')
@@ -1774,7 +1780,7 @@ describe('PuzzleFrame', () => {
     it('says only that it is still getting ready while the word list is arriving', async () => {
       setupPack(phrazlePack)
 
-      renderGated({ status: 'loading', words: null })
+      renderGated({ familiar: null, status: 'loading', words: null })
 
       expect(await screen.findByRole('status')).toHaveTextContent('Getting this puzzle ready…')
       expect(screen.queryByRole('heading', { name: 'Phrazle needs a one-time download' })).toBeNull()
@@ -1794,7 +1800,7 @@ describe('PuzzleFrame', () => {
     it('still offers a way home while the word list is arriving', async () => {
       setupPack(phrazlePack)
 
-      renderGated({ status: 'loading', words: null })
+      renderGated({ familiar: null, status: 'loading', words: null })
       const trail = await breadcrumb()
 
       expect(within(trail).getByRole('link', { name: 'Lull' })).toHaveAttribute('href', '/')
@@ -1804,7 +1810,7 @@ describe('PuzzleFrame', () => {
     it('opens the board once the word list is here', async () => {
       setupPack(phrazlePack)
 
-      renderGated({ status: 'ready', words: phrazleDictionary })
+      renderGated({ familiar: familiarWords, status: 'ready', words: phrazleDictionary })
 
       expect(await screen.findByRole('region', { name: 'Board' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Phrazle needs a one-time download' })).toBeNull()
@@ -1816,7 +1822,7 @@ describe('PuzzleFrame', () => {
     // and one expression, and until this row nothing read it.
     //
     // toBe RATHER THAN toEqual, and that is the assertion doing a second job. Identity is what makes
-    // "one provider, one fetch, one 51,852-entry Set for the whole app however many surfaces read
+    // "one provider, one fetch, one Set of about 140,000 words for the whole app however many surfaces read
     // it" true -- a frame that rebuilt the set per mount would satisfy toEqual and quietly cost a
     // rebuild on every navigation. It also pins that nothing between the context and the board
     // copies, filters or freezes it on the way past.
@@ -1830,10 +1836,22 @@ describe('PuzzleFrame', () => {
     it('hands the board the word set the provider published, and not a copy of it', async () => {
       setupPack(phrazlePack)
 
-      renderGated({ status: 'ready', words: phrazleDictionary })
+      renderGated({ familiar: familiarWords, status: 'ready', words: phrazleDictionary })
       await screen.findByRole('region', { name: 'Board' })
 
       expect(lastProps().dictionary).toBe(phrazleDictionary)
+    })
+
+    // The seventh prop's own wiring, by identity for the reasons above.
+    //
+    // REDDENS ON: dropping `familiarWords` from the mount site, or passing it `words`.
+    it('hands the board the familiar words the provider published', async () => {
+      setupPack(phrazlePack)
+
+      renderGated({ familiar: familiarWords, status: 'ready', words: phrazleDictionary })
+      await screen.findByRole('region', { name: 'Board' })
+
+      expect(lastProps().familiarWords).toBe(familiarWords)
     })
 
     // THE OTHER HALF, and the one that says the prop is ambient rather than Phrazle's. goFigure does
@@ -1842,15 +1860,18 @@ describe('PuzzleFrame', () => {
     // sixth prop reads nothing and compiles unchanged, which is the whole claim the optional prop
     // makes.
     //
+    // The same holds for the familiar words, which are null whenever the list is.
+    //
     // REDDENS ON: `dictionary={words ?? EMPTY}` or any default that substitutes a set for absence --
     // the value is then a Set here and a board could not tell "no dictionary" from "no words".
-    it('hands a board that needs no word list undefined rather than an empty set', async () => {
+    it('hands a board undefined for both sets, not empty ones, when there is no word list', async () => {
       setupPack(pack)
 
-      renderGated({ status: 'absent', words: null }, puzzleId)
+      renderGated({ familiar: null, status: 'absent', words: null }, puzzleId)
       await screen.findByRole('region', { name: 'Board' })
 
       expect(lastProps().dictionary).toBeUndefined()
+      expect(lastProps().familiarWords).toBeUndefined()
     })
 
     // THE ORDERING, and this is the test that catches the branch being written the other way round.
@@ -1870,7 +1891,7 @@ describe('PuzzleFrame', () => {
         puzzles: [{ ...phrazlePuzzle, id: unknownId, type: 'crossword' as typeof phrazlePuzzle.type }],
       })
 
-      renderGated({ status: 'absent', words: null }, unknownId)
+      renderGated({ familiar: null, status: 'absent', words: null }, unknownId)
 
       expect(await screen.findByRole('heading', { level: 1, name: UNKNOWN_TYPE_MESSAGE })).toBeInTheDocument()
     })

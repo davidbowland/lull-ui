@@ -703,7 +703,7 @@ describe('Shelf', () => {
     //
     // REDDENS ON: dropping either sentence, or drawing the row as the <Link> branch does.
     it('says what will fix it, and offers nothing to press', () => {
-      setupShelf({ status: 'absent', words: null })
+      setupShelf({ familiar: null, status: 'absent', words: null })
       const row = dictionaryRow()
 
       expect(row).toHaveTextContent('Needs a connection to set up.')
@@ -722,7 +722,7 @@ describe('Shelf', () => {
     //
     // REDDENS ON: deleting aria-hidden from the glyph span in the unavailable branch.
     it('still names the puzzle and its shape', () => {
-      setupShelf({ status: 'absent', words: null })
+      setupShelf({ familiar: null, status: 'absent', words: null })
       const glyph = dictionaryRow().querySelector(`path[d="${REGISTRY.phrazle.glyph}"]`)
 
       expect(screen.getByText('Phrazle')).toBeInTheDocument()
@@ -741,7 +741,7 @@ describe('Shelf', () => {
     // the row then reads "Needs a connection to set up." and "Needs setup" while the shell is still
     // looking.
     it('says nothing a player could act on while the word list is still arriving', () => {
-      setupShelf({ status: 'loading', words: null })
+      setupShelf({ familiar: null, status: 'loading', words: null })
       const row = dictionaryRow()
 
       expect(row).toHaveTextContent('Getting ready')
@@ -782,7 +782,7 @@ describe('Shelf', () => {
           .map((row) => row.querySelectorAll('path')[1]?.getAttribute('d') ?? '')
       }
 
-      const refused = shapesOn({ status: 'absent', words: null })
+      const refused = shapesOn({ familiar: null, status: 'absent', words: null })
 
       expect(screen.getByText('Needs setup')).toBeInTheDocument()
       expect(screen.getByText('Solved')).toBeInTheDocument()
@@ -790,7 +790,7 @@ describe('Shelf', () => {
       expect(screen.getByText('Not started')).toBeInTheDocument()
       cleanup()
 
-      const waiting = shapesOn({ status: 'loading', words: null })
+      const waiting = shapesOn({ familiar: null, status: 'loading', words: null })
 
       expect(screen.getByText('Getting ready')).toBeInTheDocument()
       expect(refused).toHaveLength(4)
@@ -811,7 +811,7 @@ describe('Shelf', () => {
       writePack('2026-08-18', phrazlePack)
       markSolved(phrazlePuzzleId)
       render(
-        <DictionaryContext.Provider value={{ status: 'absent', words: null }}>
+        <DictionaryContext.Provider value={{ familiar: null, status: 'absent', words: null }}>
           <Shelf locale="en-US" now={now} />
         </DictionaryContext.Provider>,
       )
@@ -832,7 +832,7 @@ describe('Shelf', () => {
       writePack('2026-08-18', phrazlePack)
       writeProgress(phrazlePuzzleId, 'HOLD')
       render(
-        <DictionaryContext.Provider value={{ status: 'absent', words: null }}>
+        <DictionaryContext.Provider value={{ familiar: null, status: 'absent', words: null }}>
           <Shelf locale="en-US" now={now} />
         </DictionaryContext.Provider>,
       )
@@ -847,7 +847,7 @@ describe('Shelf', () => {
     // context change the same way it re-renders on STORAGE_EVENT. A benign change: it adds an
     // option, removes none, and moves no focus.
     it('becomes a link once the dictionary is ready', () => {
-      setupShelf({ status: 'ready', words: phrazleDictionary })
+      setupShelf({ familiar: new Set(), status: 'ready', words: phrazleDictionary })
 
       expect(screen.getByRole('link', { name: /Phrazle/ })).toHaveAttribute('href', puzzlePath(phrazlePuzzleId))
     })
@@ -866,7 +866,7 @@ describe('Shelf', () => {
       })
 
       render(
-        <DictionaryContext.Provider value={{ status: 'absent', words: null }}>
+        <DictionaryContext.Provider value={{ familiar: null, status: 'absent', words: null }}>
           <Shelf locale="en-US" now={now} />
         </DictionaryContext.Provider>,
       )
@@ -1945,7 +1945,7 @@ describe('Shelf, the states behind the pick', () => {
   }
 
   const setupShelf = ({
-    dictionary = { status: 'absent', words: null },
+    dictionary = { familiar: null, status: 'absent', words: null },
     packs = [pack],
     solved = [puzzleId, quickPuzzleId],
   }: SetupOptions = {}): void => {
@@ -2006,7 +2006,10 @@ describe('Shelf, the states behind the pick', () => {
   })
 
   it('recommends it once the word list is in hand', () => {
-    setupShelf({ dictionary: { status: 'ready', words: phrazleDictionary }, packs: [pack, phrazleDay] })
+    setupShelf({
+      dictionary: { familiar: new Set(), status: 'ready', words: phrazleDictionary },
+      packs: [pack, phrazleDay],
+    })
 
     expect(screen.getByRole('button', { name: 'Play Phrazle' })).toBeInTheDocument()
   })

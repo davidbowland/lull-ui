@@ -24,7 +24,7 @@ jest.mock('@hooks/usePrefetch', () => ({ usePrefetch: jest.fn() }))
 // stand-in is exactly the thing that hides the wiring it stands in for. _app.tsx is the FEATURE'S
 // ONLY PRODUCTION MOUNT, and with a nameless mock the whole element could be deleted from _app with
 // all 1617 tests green: in production `useDictionary()` would then fall back to the context default
-// { status: 'absent', words: null }, every Phrazle shelf row would become a non-link reading "Needs
+// { familiar: null, status: 'absent', words: null }, every Phrazle shelf row would become a non-link reading "Needs
 // setup", every deep link would read "Phrazle needs a one-time download", and the word list would
 // never be fetched at all.
 //
@@ -73,7 +73,7 @@ describe('App', () => {
   })
 
   // THE ONE PLACE THE DICTIONARY IS WIRED UP IN PRODUCTION. One provider per app open is what makes
-  // the word list one fetch and one 51,852-entry Set however many surfaces read it, and _app is its
+  // the word list one fetch and one Set of about 140,000 words however many surfaces read it, and _app is its
   // only mount site anywhere in src/ -- so this assertion is the whole of what stands between the
   // feature and being silently inert.
   //

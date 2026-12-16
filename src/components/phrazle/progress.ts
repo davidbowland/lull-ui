@@ -272,8 +272,10 @@ const withinAnswer = (tail: PhrazleHintTail, wordCount: number): PhrazleHintTail
  *
  * THE DICTIONARY IS NOT RE-CHECKED HERE, for two independent reasons. It may not be loaded when
  * progress is decoded -- the shell can restore a board before the word list has landed -- and a
- * later dictionary version is a SUPERSET, so a guess that was legal when it was made must stay
- * legal. Only the shape is checked, and shape is exactly what makes the throw unreachable.
+ * later version MAY DROP WORDS: v2 is smaller than v1, so a stored guess can hold a word the current
+ * list refuses. It was legal when it was made, so it stays on the board. No answer is lost that way,
+ * because the backend checks answers against v2, and v1 holds every word in it. Only the shape is
+ * checked, and shape is exactly what makes the throw unreachable.
  *
  * A `__proto__` key in the payload is an ordinary own property on the object JSON.parse builds, so
  * reading `.guesses` off it cannot reach a prototype, and nothing here spreads or assigns the parsed

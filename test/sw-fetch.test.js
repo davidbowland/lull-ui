@@ -248,11 +248,11 @@ describe('sw.js lifecycle', () => {
   it('keeps the dictionary cache across a deploy', async () => {
     const worker = loadWorker()
     await worker.caches.open('lull-old-build')
-    await worker.caches.open('lull-dict-v1')
+    await worker.caches.open('lull-dict-v2')
 
     await worker.dispatch('activate', {})
 
-    expect(await worker.caches.keys()).toContain('lull-dict-v1')
+    expect(await worker.caches.keys()).toContain('lull-dict-v2')
     expect(await worker.caches.keys()).not.toContain('lull-old-build')
   })
 })

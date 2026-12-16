@@ -15,7 +15,7 @@ import { CELL, HALF, PAD, ROW, ROWS, WIDE } from './layout'
 // nodes their own boards build and pass in, because the two pads share a rectangle and share almost
 // nothing else about what a key means.
 //
-// IT IS NOT A BOARD PROP AND NEVER BECOMES ONE. PuzzleComponentProps is six things and this is not
+// IT IS NOT A BOARD PROP AND NEVER BECOMES ONE. PuzzleComponentProps is seven things and this is not
 // among them: a board imports the pad the same way it imports FloorBar, which is a component in the
 // app rather than a capability handed to it. Nothing here routes, stores, or fetches.
 
@@ -62,6 +62,8 @@ export interface UtilityKey {
   // Left undefined, the label is the name.
   name?: string
   onClick: () => void
+  // For a board that has to put focus on this key because the control that held it is gone.
+  ref?: React.Ref<HTMLButtonElement>
   // As LetterKey's, and the two utility keys take a different one: they are not letters and can
   // never carry a verdict.
   tone: string
@@ -462,13 +464,14 @@ export const Keypad = ({
   // the same DOM element and a keyboard player standing on that key keeps their focus. A pad
   // rebuilt from an array would drop focus to <body> and restart the next Tab at the top of the
   // page.
-  const utilityKey = ({ label: word, name, onClick, tone }: UtilityKey, slot: 0 | 1): React.ReactNode => (
+  const utilityKey = ({ label: word, name, onClick, ref, tone }: UtilityKey, slot: 0 | 1): React.ReactNode => (
     <button
       aria-label={name}
       className={`${KEY} ${WIDE} ${UTILITY} ${tone}`}
       data-down={isDown(UTILITY_KEYS[slot])}
       data-key={UTILITY_KEYS[slot]}
       onClick={onClick}
+      ref={ref}
       type="button"
     >
       {word}
