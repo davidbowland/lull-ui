@@ -4,14 +4,14 @@ import { RetryState } from '@types'
 // The version is in the URL, so the response is genuinely immutable: `cache-control: public,
 // max-age=31536000, immutable` and the Cache API entry agree and neither is load-bearing on the
 // other.
-const DICTIONARY_VERSION = 'v2'
+const DICTIONARY_VERSION = 'v3'
 
 // Matching src/services/lull.ts, and not a number chosen fresh. `fetch` has no timeout of its own
 // and the axios instance this replaces carries 35_000, so a bare fetch would quietly give this one
 // request the only unbounded wait in the app.
 export const DICTIONARY_TIMEOUT_MS = 35_000
 
-// The prefix is what stops the exemption in public/sw.js drifting into a hard-coded 'lull-dict-v2'
+// The prefix is what stops the exemption in public/sw.js drifting into a hard-coded 'lull-dict-v3'
 // in two places.
 const DICT_CACHE_PREFIX = 'lull-dict-'
 export const DICT_CACHE_NAME = `${DICT_CACHE_PREFIX}${DICTIONARY_VERSION}`
@@ -123,7 +123,7 @@ export const readCachedDictionary = async (): Promise<Dictionary | null> => {
 }
 
 // THE ONLY CODE THAT KNOWS WHICH VERSION IS CURRENT, which is exactly why public/sw.js deliberately
-// deletes no dictionary cache at all. A v2 deploy downloads once and drops v1 on the same pass, and
+// deletes no dictionary cache at all. A v3 deploy downloads once and drops v2 on the same pass, and
 // that is the whole version-migration story.
 const store = async (response: Response): Promise<void> => {
   const cache = await openDictCache()

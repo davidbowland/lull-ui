@@ -352,7 +352,7 @@ describe('the dictionary service', () => {
 
     // The version in the request and the version in the cache name are the same one, asserted as the
     // literals a server and a device actually see.
-    it('asks for v2 and stores it under a cache named for v2', async () => {
+    it('asks for v3 and stores it under a cache named for v3', async () => {
       const { caches: cacheStorage, fetchSpy } = setup()
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
@@ -361,8 +361,8 @@ describe('the dictionary service', () => {
         () => 0,
       )
 
-      expect(fetchSpy).toHaveBeenCalledWith(expect.stringMatching(/\/dictionary\/v2$/), expect.anything())
-      expect(await cacheStorage.keys()).toEqual(['lull-dict-v2'])
+      expect(fetchSpy).toHaveBeenCalledWith(expect.stringMatching(/\/dictionary\/v3$/), expect.anything())
+      expect(await cacheStorage.keys()).toEqual(['lull-dict-v3'])
     })
 
     // THE 35-SECOND TIMEOUT, asked for rather than argued about. A bare fetch has none and the axios
@@ -392,11 +392,11 @@ describe('the dictionary service', () => {
     })
 
     // THE WHOLE VERSION-MIGRATION STORY. The service is the only code that knows which version is
-    // current, which is exactly why sw.js deliberately deletes none of them: a v2 deploy downloads
-    // once and drops v1 on the same pass.
-    it('drops the v1 cache once v2 is stored', async () => {
+    // current, which is exactly why sw.js deliberately deletes none of them: a v3 deploy downloads
+    // once and drops v2 on the same pass.
+    it('drops the v2 cache once v3 is stored', async () => {
       const { caches: cacheStorage, fetchSpy } = setup()
-      await cacheStorage.open('lull-dict-v1')
+      await cacheStorage.open('lull-dict-v2')
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
       await fetchDictionary(
@@ -404,7 +404,7 @@ describe('the dictionary service', () => {
         () => 0,
       )
 
-      expect(await cacheStorage.keys()).toEqual(['lull-dict-v2'])
+      expect(await cacheStorage.keys()).toEqual(['lull-dict-v3'])
     })
 
     it('leaves a cache that is not a dictionary alone', async () => {
@@ -531,7 +531,7 @@ describe('the dictionary service', () => {
     // of the same try rather than a restatement of it.
     it('returns the words when the sibling prune throws', async () => {
       const { caches: cacheStorage, fetchSpy } = setup()
-      await cacheStorage.open('lull-dict-v1')
+      await cacheStorage.open('lull-dict-v2')
       jest.spyOn(cacheStorage, 'delete').mockRejectedValue(new Error('busy'))
       fetchSpy.mockResolvedValueOnce(fakeResponse(BODY))
 
